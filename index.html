@@ -1,0 +1,3500 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BUCKSHOT ROULETTE 3D // 벅샷 룰렛</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;600;700&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --crt-green: #39ff14;
+      --crt-amber: #ffb000;
+      --blood-red: #ff2a2a;
+      --blank-blue: #2997ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* 입력창은 반드시 선택/입력 가능해야 함 (Safari/iOS 대응) */
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background-color: #030405;
+      color: #d6dade;
+      font-family: 'Noto Sans KR', 'IBM Plex Mono', sans-serif;
+    }
+
+    .font-mono-crt { font-family: 'IBM Plex Mono', 'Noto Sans KR', monospace; }
+    .font-title { font-family: 'Black Han Sans', 'Noto Sans KR', sans-serif; letter-spacing: 0.05em; }
+
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      z-index: 1;
+    }
+
+    .vhs-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 80;
+      background:
+        radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.82) 100%),
+        repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px);
+    }
+
+    .hud-glass {
+      background: rgba(12, 16, 15, 0.84);
+      backdrop-filter: blur(5px);
+      border: 1px solid rgba(57, 255, 20, 0.32);
+      border-radius: 6px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    }
+
+    .hud-btn-bright {
+      background: rgba(28, 36, 46, 0.94);
+      backdrop-filter: blur(6px);
+      border: 1.5px solid rgba(203, 213, 225, 0.65);
+      border-radius: 6px;
+      color: #f8fafc;
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.16), 0 4px 12px rgba(0, 0, 0, 0.85);
+      transition: all 0.15s ease;
+    }
+    .hud-btn-bright:hover {
+      background: rgba(45, 58, 74, 0.98);
+      border-color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    @keyframes camShake {
+      0%, 100% { transform: translate(0, 0); }
+      20% { transform: translate(-7px, 5px); }
+      40% { transform: translate(6px, -6px); }
+      60% { transform: translate(-5px, -3px); }
+      80% { transform: translate(4px, 4px); }
+    }
+    .shake-now { animation: camShake 0.32s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
+
+    @keyframes neonSlowBlink {
+      0%, 100% {
+        opacity: 1;
+        text-shadow: 0 0 6px rgba(255, 42, 42, 0.95), 0 0 16px rgba(255, 42, 42, 0.7);
+        box-shadow: 0 0 12px rgba(255, 42, 42, 0.55), inset 0 0 8px rgba(255, 42, 42, 0.25);
+      }
+      50% {
+        opacity: 0.35;
+        text-shadow: 0 0 2px rgba(255, 42, 42, 0.35);
+        box-shadow: 0 0 3px rgba(255, 42, 42, 0.18);
+      }
+    }
+    .neon-steal-prompt {
+      font-family: 'IBM Plex Mono', 'Noto Sans KR', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #ffccd5;
+      background: rgba(20, 6, 10, 0.9);
+      border: 1px solid rgba(255, 42, 42, 0.95);
+      border-radius: 9999px;
+      padding: 4px 12px;
+      animation: neonSlowBlink 2.4s ease-in-out infinite;
+    }
+
+    .compact-slot {
+      width: 44px;
+      height: 44px;
+      background: rgba(10, 12, 14, 0.85);
+      border: 1px solid #2b3138;
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+    @media (max-width: 640px) {
+      .compact-slot { width: 38px; height: 38px; }
+    }
+    .compact-slot.has-item {
+      cursor: pointer;
+      background: linear-gradient(180deg, #1b2026 0%, #0e1114 100%);
+      border-color: #495360;
+    }
+    .compact-slot.has-item:hover {
+      transform: translateY(-3px);
+      border-color: var(--crt-amber);
+    }
+    .compact-slot.selected-item {
+      border-color: var(--crt-green) !important;
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.65);
+      transform: translateY(-4px);
+    }
+    .stealable {
+      border-color: var(--blood-red) !important;
+      animation: pulseSteal 0.8s infinite alternate;
+      cursor: pointer !important;
+    }
+    @keyframes pulseSteal {
+      from { box-shadow: 0 0 4px rgba(255, 42, 42, 0.4); }
+      to { box-shadow: 0 0 14px rgba(255, 42, 42, 0.95); transform: scale(1.08); }
+    }
+
+    .pip {
+      width: 12px;
+      height: 18px;
+      border-radius: 2px;
+      background: #111f14;
+      border: 1px solid #26422b;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #26422b;
+      transition: all 0.2s ease;
+    }
+    .pip.on {
+      background: #194420;
+      border-color: var(--crt-green);
+      color: var(--crt-green);
+      box-shadow: 0 0 6px rgba(57, 255, 20, 0.55);
+    }
+    .pip.cut {
+      border-color: var(--blood-red);
+      color: var(--blood-red);
+      box-shadow: 0 0 8px rgba(255, 42, 42, 0.8);
+    }
+    @keyframes pipHealGlow {
+      0% { transform: scale(1.35); background: #39ff14; color: #050a06; box-shadow: 0 0 16px #39ff14; }
+      100% { transform: scale(1); }
+    }
+    .pip.healed { animation: pipHealGlow 0.7s ease-out; }
+
+    /* 상단 메시지 갱신 시 테두리 번쩍임 */
+    @keyframes tickerFlash {
+      0% { border-color: rgba(251, 191, 36, 0.95); box-shadow: 0 0 18px rgba(251, 191, 36, 0.45); }
+      100% { border-color: rgba(57, 255, 20, 0.32); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.8); }
+    }
+    .ticker-highlight { animation: tickerFlash 0.65s ease-out; }
+
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #0a0c0e; }
+    ::-webkit-scrollbar-thumb { background: #333a42; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <canvas id="webgl-canvas"></canvas>
+  <div class="vhs-overlay"></div>
+  <div id="flash-overlay" class="fixed inset-0 pointer-events-none z-50 opacity-0 transition-opacity duration-200"></div>
+
+  <!-- =========================================================
+       1. START MENU (AI 대전 / 온라인: 방 이름 + 비밀번호)
+  ========================================================= -->
+  <div id="menu-screen" class="fixed inset-0 z-30 flex items-center justify-center p-3 bg-black/55 backdrop-blur-[2px]">
+    <div class="max-w-lg w-full bg-[#0d1013]/95 border-2 border-[#2b3139] rounded-xl p-5 sm:p-6 shadow-[0_0_70px_rgba(0,0,0,0.95)] max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[#22272d] pb-2.5 mb-4 text-[11px] font-mono-crt text-neutral-400">
+        <span class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-red-600 animate-ping"></span>
+          VOLTA STANDARD ELECTRONICS // 12-GAUGE
+        </span>
+        <span class="text-red-400 font-bold">BLOOD &amp; LEAD EDITION</span>
+      </div>
+
+      <div class="text-center mb-4">
+        <div class="font-mono-crt text-[10px] tracking-[0.35em] text-amber-500 uppercase">DOUBLE OR NOTHING</div>
+        <h1 class="font-title text-4xl sm:text-5xl text-white mt-0.5 drop-shadow-[0_4px_14px_rgba(255,42,42,0.45)]">
+          BUCKSHOT <span class="text-red-500">ROULETTE</span>
+        </h1>
+      </div>
+
+      <div class="bg-[#08090b] border border-[#252a30] rounded-lg px-3 py-2 mb-3.5 flex items-center justify-between gap-3">
+        <label class="text-[11px] font-mono-crt text-neutral-400 shrink-0">서명 (닉네임)</label>
+        <input id="nickname-input" type="text" maxlength="12" value="PLAYER"
+          class="w-full text-right bg-transparent border-b border-amber-500/60 focus:border-amber-400 text-amber-400 font-mono-crt font-bold text-sm py-0.5 outline-none uppercase" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-4 font-mono-crt text-xs">
+        <button id="mode-tab-ai" onclick="switchMenuMode('ai')"
+          class="py-2.5 rounded-lg bg-red-600 text-white font-bold border-2 border-red-400 shadow-lg transition-all">
+          🤖 AI 대전 (싱글)
+        </button>
+        <button id="mode-tab-online" onclick="switchMenuMode('online')"
+          class="py-2.5 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] transition-all">
+          🌐 온라인 멀티플레이
+        </button>
+      </div>
+
+      <!-- TAB A: AI MODE -->
+      <div id="panel-ai-mode" class="space-y-3.5">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-mono-crt text-amber-400 font-bold">💀 상대 AI 딜러 인원 선택</span>
+            <span id="dealer-mode-tag" class="text-[10px] font-mono-crt text-neutral-400">기본 1:1 데스매치</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 font-mono-crt">
+            <button id="dealer-btn-1" onclick="selectDealerCount(1)"
+              class="py-2.5 px-2 rounded-lg bg-red-600 text-white font-bold border-2 border-red-400 shadow-lg flex flex-col items-center transition-all">
+              <span class="text-xs sm:text-sm">딜러 1명</span>
+              <span class="text-[10px] opacity-90 mt-0.5">1 vs 1 기본</span>
+            </button>
+            <button id="dealer-btn-2" onclick="selectDealerCount(2)"
+              class="py-2.5 px-2 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] flex flex-col items-center transition-all">
+              <span class="text-xs sm:text-sm">딜러 2명</span>
+              <span class="text-[10px] text-amber-400 mt-0.5">3인 난전·특수템</span>
+            </button>
+            <button id="dealer-btn-3" onclick="selectDealerCount(3)"
+              class="py-2.5 px-2 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] flex flex-col items-center transition-all">
+              <span class="text-xs sm:text-sm">딜러 3명</span>
+              <span class="text-[10px] text-amber-400 mt-0.5">4인 난전·특수템</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-[#12151a] border border-[#282e36] rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-bold text-white">3라운드 데스매치 규칙</span>
+            <span id="special-item-pill" class="hidden px-2 py-0.5 rounded bg-indigo-950 border border-indigo-400 text-indigo-200 font-mono-crt text-[10px] font-bold">
+              📡 재머 &amp; 🎛️ 리모컨 해금!
+            </span>
+          </div>
+          <p class="text-xs text-neutral-300 leading-relaxed">
+            • <strong>1R:</strong> 체력 3칸 · 시작 즉시 아이템 <span class="text-emerald-400 font-bold">2개</span> 지급<br>
+            • <strong>2R:</strong> 체력 4칸 · 시작/장전마다 아이템 <span class="text-emerald-400 font-bold">3개</span> 지급<br>
+            • <strong>3R (서든데스):</strong> 체력 5칸 · 아이템 <span class="text-emerald-400 font-bold">4개</span> 지급 · 체력 2칸 이하 시 회복 차단<br>
+            • <span id="dealer-variety-desc" class="text-amber-300">피눈물과 기괴한 미소를 지닌 딜러와의 1:1 정면 승부!</span>
+          </p>
+          <button onclick="startSingleplayer()"
+            class="w-full py-3 bg-gradient-to-r from-red-700 to-red-600 hover:from-red-600 hover:to-red-500 text-white font-bold rounded-lg text-sm tracking-wide shadow-lg transition-transform active:scale-98">
+            AI 대결 시작 ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB B: ONLINE (방 이름 + 비밀번호) -->
+      <div id="panel-online-mode" class="hidden space-y-3">
+        <div class="bg-[#12151a] border border-[#282e36] rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-crt text-amber-400 font-bold">🔑 방 만들기 (방 이름 · 비밀번호 설정)</span>
+            <span class="text-[10px] font-mono-crt text-neutral-400">2~4인 · 실시간 채팅</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="host-room-name-input" type="text" maxlength="16" placeholder="방 이름 입력..."
+              onkeydown="if(event.key==='Enter') document.getElementById('host-password-input').focus()"
+              class="w-full bg-[#080a0c] border border-[#2e353f] focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono-crt text-white outline-none" />
+            <div class="flex gap-2">
+              <input id="host-password-input" type="text" maxlength="16" placeholder="비밀번호 입력..."
+                onkeydown="if(event.key==='Enter') createPasswordRoom()"
+                class="flex-1 min-w-0 bg-[#080a0c] border border-[#2e353f] focus:border-amber-400 rounded-lg px-3 py-2 text-xs font-mono-crt text-white outline-none" />
+              <button id="create-online-btn" onclick="createPasswordRoom()"
+                class="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded-lg text-xs font-mono-crt shrink-0 shadow">
+                방 만들기
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[#12151a] border border-[#282e36] rounded-lg p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-mono-crt text-emerald-400 font-bold">🚪 방 합류 (방 이름 · 비밀번호 입력)</span>
+            <span class="text-[10px] font-mono-crt text-neutral-400">진행 중 방은 관전 합류</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="join-room-name-input" type="text" maxlength="16" placeholder="합류할 방 이름..."
+              onkeydown="if(event.key==='Enter') document.getElementById('join-password-input').focus()"
+              class="w-full bg-[#080a0c] border border-[#2e353f] focus:border-emerald-400 rounded-lg px-3 py-2 text-xs font-mono-crt text-white outline-none" />
+            <div class="flex gap-2">
+              <input id="join-password-input" type="text" maxlength="16" placeholder="비밀번호 입력..."
+                onkeydown="if(event.key==='Enter') joinPasswordRoom()"
+                class="flex-1 min-w-0 bg-[#080a0c] border border-[#2e353f] focus:border-emerald-400 rounded-lg px-3 py-2 text-xs font-mono-crt text-white outline-none" />
+              <button id="join-online-btn" onclick="joinPasswordRoom()"
+                class="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded-lg text-xs font-mono-crt shrink-0 shadow">
+                방 합류
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="online-feedback-box" class="hidden bg-[#080a0c] border border-amber-500/50 rounded-lg px-3 py-2 text-xs font-mono-crt text-amber-300 text-center"></div>
+
+        <div class="bg-[#0d1014] border border-[#22272f] rounded-lg p-3 text-[11px] text-neutral-400 leading-relaxed">
+          • 방장이 만든 <strong class="text-white">방 이름</strong>과 <strong class="text-white">비밀번호</strong>를 똑같이 입력하면 같은 방에 합류합니다.<br>
+          • 3인·4인 플레이 시 <strong class="text-emerald-400">모든 플레이어가 자신을 정면(아래쪽)에 두고</strong> 인원수에 맞는 배치로 상대를 봅니다.<br>
+          • 대기실과 게임 중 <strong class="text-emerald-400">왼쪽 하단 채팅창</strong>으로 실시간 대화할 수 있습니다.
+        </div>
+      </div>
+
+      <div class="mt-3.5 pt-3 border-t border-[#22272d] flex items-center gap-2">
+        <button onclick="openGuideModal()"
+          class="flex-1 py-2 bg-[#141920] hover:bg-[#1c242e] border border-emerald-500/50 hover:border-emerald-400 rounded-lg text-xs font-mono-crt text-emerald-300 font-bold">
+          [ ? ] 게임 설명서 · 조작법 &amp; 아이템 도감
+        </button>
+        <button onclick="toggleMute()" id="menu-mute-btn"
+          class="px-3 py-2 bg-[#141920] border border-[#343e4b] rounded-lg text-xs font-mono-crt text-neutral-200">
+          🔊 ON
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       2. ONLINE WAITING ROOM
+  ========================================================= -->
+  <div id="waiting-room-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#101318] border-2 border-[#343c46] rounded-xl p-5 max-w-md w-full shadow-2xl">
+      <div class="flex items-center justify-between gap-2 border-b border-[#252b33] pb-3 mb-3">
+        <div class="min-w-0">
+          <span class="text-[10px] font-mono-crt text-amber-400 tracking-wider">ONLINE WAITING ROOM</span>
+          <h2 class="font-bold text-lg text-white">온라인 대기실</h2>
+        </div>
+        <div class="text-right font-mono-crt bg-[#080a0c] border border-amber-500/40 rounded-lg px-3 py-1.5 min-w-0">
+          <div class="text-[9px] text-neutral-400">방 이름 / 비밀번호</div>
+          <div id="wait-room-name-display" class="text-xs text-white font-bold break-all">-</div>
+          <div id="wait-room-pw-display" class="text-xs text-amber-400 font-bold tracking-wider break-all">****</div>
+        </div>
+      </div>
+
+      <div class="text-[11px] font-mono-crt text-neutral-400 mb-2 flex items-center justify-between">
+        <span>참가 플레이어 (<span id="wait-player-count" class="text-emerald-400 font-bold">1</span>/4명)</span>
+        <span class="text-emerald-400">● 실시간 연결됨</span>
+      </div>
+
+      <div id="wait-players-list" class="space-y-1.5 mb-4"></div>
+
+      <div id="wait-host-controls" class="hidden">
+        <button id="wait-start-btn" onclick="hostStartOnlineGame()"
+          class="w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 disabled:bg-neutral-800 disabled:text-neutral-500 text-black font-bold rounded-lg text-xs font-mono-crt shadow-lg transition-all">
+          2명 이상 입장 시 게임 시작 가능
+        </button>
+      </div>
+
+      <div id="wait-guest-banner" class="hidden text-center py-2.5 bg-[#080a0c] rounded-lg border border-amber-500/40 text-xs font-mono-crt text-amber-300 animate-pulse">
+        방장이 게임을 시작할 때까지 대기 중입니다...
+      </div>
+
+      <button onclick="leaveOnlineRoom()"
+        class="w-full mt-2.5 py-2 bg-red-950/70 hover:bg-red-900/80 border border-red-500/60 text-red-200 font-bold rounded-lg text-xs font-mono-crt">
+        🚪 방 나가기 (메뉴로 돌아가기)
+      </button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3. IN-GAME HUD
+  ========================================================= -->
+  <div id="hud-layer" class="hidden fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-2 sm:p-3">
+
+    <!-- TOP BAR (메시지는 줄바꿈되어 전부 표시됨) -->
+    <div class="w-full flex flex-wrap sm:flex-nowrap items-start justify-between gap-2 pointer-events-auto">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div id="hud-round-badge" class="hud-glass px-2.5 py-1.5 font-mono-crt text-xs font-bold text-emerald-300">
+          ROUND 1/3
+        </div>
+        <div id="hud-dir-badge" class="hidden hud-glass px-2.5 py-1.5 font-mono-crt text-xs font-bold text-amber-300 border-amber-400/60">
+          ↻ 시계방향
+        </div>
+        <div id="spectator-badge" class="hidden px-2.5 py-1.5 rounded bg-purple-950/90 border border-purple-400 font-mono-crt text-xs font-bold text-purple-200 animate-pulse">
+          👁️ 관전 중
+        </div>
+      </div>
+
+      <div class="order-last sm:order-none w-full sm:w-auto sm:flex-1 min-w-0 max-w-xl hud-glass px-3 py-1.5 text-center">
+        <span id="hud-ticker" class="block font-mono-crt text-xs sm:text-sm text-white font-semibold whitespace-normal break-words leading-snug">
+          테이블 준비 완료.
+        </span>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
+        <button onclick="toggleMute()" id="hud-mute-btn"
+          class="hud-btn-bright px-2.5 py-1.5 text-xs font-mono-crt font-bold" title="사운드 켜기/끄기">
+          🔊
+        </button>
+        <button onclick="openGuideModal()"
+          class="hud-btn-bright px-3 py-1.5 text-xs font-mono-crt font-bold !border-emerald-400 !text-emerald-200 !bg-emerald-950/95 hover:!bg-emerald-800/95">
+          ? 가이드
+        </button>
+        <button onclick="exitToMenu()"
+          class="hud-btn-bright px-3 py-1.5 text-xs font-mono-crt font-bold !border-red-400 !text-red-100 !bg-red-950/95 hover:!bg-red-800/95">
+          🚪 나가기
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full flex flex-col items-center mt-1">
+      <div id="opponents-hud-bar" class="w-full flex flex-wrap items-start justify-center gap-2 pointer-events-auto"></div>
+      <div id="adrenaline-steal-prompt" class="hidden pointer-events-none flex justify-center mt-1.5">
+        <div class="neon-steal-prompt">💉 상대 아이템을 선택하세요!</div>
+      </div>
+      <div id="jammer-target-prompt" class="hidden pointer-events-none flex justify-center mt-1.5">
+        <div class="neon-steal-prompt" style="border-color: rgba(129, 140, 248, 0.95); color: #e0e7ff;">
+          📡 턴을 차단할 상대를 선택하세요!
+        </div>
+      </div>
+    </div>
+
+    <div class="flex-1 relative flex items-end justify-center pb-2">
+      <div id="shotgun-action-panel" class="hidden pointer-events-auto hud-glass border-red-500/80 px-4 py-2.5 text-center shadow-2xl">
+        <div class="font-mono-crt text-[11px] text-amber-400 mb-1.5">12게이지 산탄총 — 발사 대상 선택</div>
+        <div id="shotgun-targets-container" class="flex flex-wrap items-center justify-center gap-2"></div>
+        <button onclick="cancelShotgunAim()" class="mt-1.5 text-[11px] font-mono-crt text-neutral-300 hover:text-white underline">
+          총 내려놓기 (취소)
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-3xl mx-auto pointer-events-auto">
+      <div class="hud-glass px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+        <div class="flex items-center sm:flex-col sm:items-start justify-between w-full sm:w-auto gap-2 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span id="hud-self-name" class="font-mono-crt font-bold text-xs text-emerald-400">PLAYER</span>
+            <span id="hud-turn-pill" class="px-1.5 py-0.5 rounded text-[10px] font-mono-crt bg-emerald-500/20 border border-emerald-500 text-emerald-300">
+              내 턴
+            </span>
+          </div>
+          <div class="flex items-center gap-2">
+            <div id="hud-self-hp" class="flex items-center gap-0.5"></div>
+            <span class="text-[11px] font-mono-crt text-neutral-300">| 잔탄 <strong id="hud-shell-count" class="text-white">?</strong></span>
+          </div>
+        </div>
+
+        <div id="hud-self-items" class="flex items-center justify-center gap-1 overflow-x-auto py-0.5"></div>
+
+        <button id="pickup-shotgun-btn" onclick="onPickupShotgunClick()"
+          class="w-full sm:w-auto shrink-0 px-3.5 py-2 bg-red-600 hover:bg-red-500 text-white font-bold rounded text-xs font-mono-crt shadow-lg transition-transform hover:scale-105">
+          🔫 샷건 들기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       3-B. 실시간 채팅 (왼쪽 하단, 온라인 전용)
+  ========================================================= -->
+  <div id="chat-panel" class="hidden fixed left-2 bottom-[124px] sm:bottom-[84px] z-[45] w-[min(18rem,calc(100vw-1rem))] pointer-events-auto">
+    <div class="hud-glass overflow-hidden">
+      <button onclick="toggleChat()" class="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-mono-crt text-emerald-300 font-bold border-b border-emerald-500/20">
+        <span>💬 실시간 채팅 <span id="chat-unread" class="hidden ml-1 px-1 rounded bg-red-600 text-white text-[9px]">0</span></span>
+        <span id="chat-toggle-icon">▾</span>
+      </button>
+      <div id="chat-body">
+        <div id="chat-log" class="h-28 sm:h-36 overflow-y-auto px-2 py-1.5 space-y-0.5 text-[11px] leading-snug font-mono-crt break-words"></div>
+        <div class="flex gap-1 p-1.5 border-t border-emerald-500/20">
+          <input id="chat-input" type="text" maxlength="120" placeholder="메시지 입력 후 Enter"
+            onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendChat(); }"
+            class="flex-1 min-w-0 bg-[#080a0c] border border-[#2e353f] focus:border-emerald-400 rounded px-2 py-1 text-[11px] font-mono-crt text-white outline-none" />
+          <button onclick="sendChat()" class="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded text-[11px] font-mono-crt shrink-0">
+            전송
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. ITEM POPOVER -->
+  <div id="item-popover" class="hidden fixed z-40 w-56 bg-[#0c0f12]/95 border border-emerald-400 rounded-lg p-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.95)] pointer-events-auto">
+    <div class="flex items-center justify-between mb-1">
+      <span id="pop-name" class="font-bold text-xs text-emerald-400">아이템</span>
+      <span id="pop-tag" class="text-[9px] font-mono-crt px-1.5 py-0.2 rounded bg-neutral-800 text-amber-400">공용</span>
+    </div>
+    <p id="pop-desc" class="text-[11px] text-neutral-300 leading-snug mb-2">설명</p>
+    <div id="pop-actions" class="flex gap-1.5">
+      <button onclick="confirmSelectedItem()" class="flex-1 py-1 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded text-[11px] font-mono-crt">선택</button>
+      <button onclick="cancelSelectedItem()" class="flex-1 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded text-[11px] font-mono-crt border border-neutral-600">취소</button>
+    </div>
+  </div>
+
+  <!-- 5. INTEL MODAL -->
+  <div id="intel-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="bg-[#0d1114] border-2 border-amber-500 rounded-xl p-5 max-w-xs w-full text-center shadow-2xl">
+      <div id="intel-icon" class="text-3xl mb-1.5">🔍</div>
+      <h3 id="intel-title" class="font-mono-crt font-bold text-base text-amber-400 mb-2">약실 확인</h3>
+      <div id="intel-body" class="my-3 p-3 rounded-lg bg-black/75 border border-neutral-700 font-mono-crt text-sm font-bold"></div>
+      <button onclick="closeIntelModal()" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-black font-bold rounded font-mono-crt text-xs">확인</button>
+    </div>
+  </div>
+
+  <!-- 6. GAME OVER -->
+  <div id="gameover-modal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+    <div class="max-w-sm w-full bg-[#111317] border-2 border-red-600 rounded-xl p-6 text-center shadow-2xl">
+      <div class="font-mono-crt text-[10px] text-red-400 tracking-widest mb-1">MATCH TERMINATED</div>
+      <h2 id="gameover-title" class="font-title text-3xl text-white mb-2">승리!</h2>
+      <p id="gameover-desc" class="text-xs text-neutral-300 mb-5 font-mono-crt leading-relaxed"></p>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <button id="gameover-restart-btn" onclick="restartCurrentGame()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white font-bold rounded-lg text-xs">다시 플레이</button>
+        <button onclick="exitToMenu()" class="flex-1 py-2.5 bg-[#1e2229] hover:bg-[#2a303a] text-neutral-200 font-bold rounded-lg text-xs border border-neutral-600">🚪 메인 메뉴로 나가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. GUIDE MODAL -->
+  <div id="guide-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-[#101317] border-2 border-[#343b44] rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-[#242930] shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="text-emerald-400 font-mono-crt font-bold text-xs">[ MANUAL ]</span>
+          <h2 class="font-bold text-base text-white">벅샷 룰렛 3D 가이드</h2>
+        </div>
+        <button onclick="closeGuideModal()" class="text-neutral-300 hover:text-white font-mono-crt text-base px-2">✕</button>
+      </div>
+
+      <div class="grid grid-cols-4 border-b border-[#242930] bg-[#0a0c0f] font-mono-crt text-[11px] sm:text-xs shrink-0">
+        <button onclick="switchGuideTab('rules')" id="gtab-rules" class="py-2.5 border-b-2 border-emerald-400 text-emerald-400 font-bold">1. 기본 규칙</button>
+        <button onclick="switchGuideTab('controls')" id="gtab-controls" class="py-2.5 border-b-2 border-transparent text-neutral-400 hover:text-white">2. 조작법</button>
+        <button onclick="switchGuideTab('items')" id="gtab-items" class="py-2.5 border-b-2 border-transparent text-neutral-400 hover:text-white">3. 아이템 도감</button>
+        <button onclick="switchGuideTab('modes')" id="gtab-modes" class="py-2.5 border-b-2 border-transparent text-neutral-400 hover:text-white">4. AI·온라인</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-3 text-xs sm:text-sm text-neutral-300 leading-relaxed flex-1">
+        <div id="gcontent-rules" class="space-y-2.5">
+          <div class="bg-[#0a0c0f] border border-[#22272e] rounded-lg p-3">
+            <h3 class="font-bold text-amber-400 mb-1">🔫 12게이지 산탄총 &amp; 탄환 규칙</h3>
+            <p class="text-xs text-neutral-300 space-y-1">
+              • 매 장전마다 CRT 모니터에 <span class="text-red-400 font-bold">실탄(LIVE)</span>과 <span class="text-blue-400 font-bold">공포탄(BLANK)</span> 개수가 표시된 뒤 무작위 순서로 장전됩니다.<br>
+              • <strong>상대에게 발사:</strong> 실탄이면 상대 체력 -1(쇠톱 시 -2), 공포탄이면 피해 없음. 발사 후 다음 순서에게 턴이 넘어갑니다.<br>
+              • <strong>자신에게 발사:</strong> 실탄이면 본인 체력 감소 후 턴 종료. <span class="text-emerald-400 font-bold">공포탄이면 피해 없이 보너스 턴을 얻어 한 번 더 행동합니다!</span>
+            </p>
+          </div>
+          <div class="bg-[#0a0c0f] border border-[#22272e] rounded-lg p-3">
+            <h3 class="font-bold text-red-400 mb-1">⚡ 라운드별 아이템 &amp; 서든데스</h3>
+            <p class="text-xs text-neutral-300">
+              • 게임 시작 및 매 장전마다 <strong>1라운드 2개 · 2라운드 3개 · 3라운드 4개</strong>의 아이템이 즉시 지급됩니다.<br>
+              • 3라운드에서는 체력이 2칸 이하로 떨어지면 <strong>제세동기 전선이 절단</strong>되어 이후 담배나 약으로 회복할 수 없습니다.
+            </p>
+          </div>
+        </div>
+
+        <div id="gcontent-controls" class="hidden space-y-2.5">
+          <div class="bg-[#0a0c0f] border border-[#22272e] rounded-lg p-3 space-y-2">
+            <h3 class="font-bold text-emerald-400">🖱️ 화면 조작 및 행동 순서</h3>
+            <ul class="list-disc list-inside text-xs text-neutral-300 space-y-1.5">
+              <li><strong>자동 아이템 보급:</strong> 라운드/장전 시작 시 보급 상자가 자동으로 열리며 아이템이 순차 배치됩니다.</li>
+              <li><strong>아이템 사용:</strong> 하단 슬롯의 아이템을 클릭하면 작은 팝업이 뜨며, <strong>[ 선택 ]</strong>을 누르면 즉시 사용되고 <strong>[ 취소 ]</strong>를 누르면 닫힙니다.</li>
+              <li><strong>상대 아이템 확인:</strong> 상단 상대 카드나 테이블 위 상대 아이템을 클릭하면 기능 설명을 확인할 수 있습니다.</li>
+              <li><strong>샷건 발사:</strong> 테이블 중앙의 3D 산탄총을 클릭하거나 하단 <strong>[ 🔫 샷건 들기 ]</strong> 버튼을 누른 뒤 대상을 선택해 발사합니다.</li>
+              <li><strong>채팅:</strong> 온라인 방에서는 왼쪽 하단 채팅창에 메시지를 입력하고 Enter를 누르세요.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div id="gcontent-items" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+        <div id="gcontent-modes" class="hidden space-y-2.5">
+          <div class="bg-[#0a0c0f] border border-[#22272e] rounded-lg p-3">
+            <h3 class="font-bold text-red-400 mb-1">🤖 AI 대전 (딜러 1~3명)</h3>
+            <p class="text-xs text-neutral-300">
+              • 메뉴 상단에서 <strong>[ 🤖 AI 대전 ]</strong>을 선택한 뒤 딜러 1명, 2명(정삼각형), 3명(정사각형) 중 원하는 난이도를 고를 수 있습니다.<br>
+              • 딜러 2명 이상부터 <strong>📡 재머</strong>와 <strong>🎛️ 리모컨</strong>이 등장하며 딜러끼리도 서로 공격합니다.
+            </p>
+          </div>
+          <div class="bg-[#0a0c0f] border border-[#22272e] rounded-lg p-3">
+            <h3 class="font-bold text-amber-400 mb-1">🌐 온라인 멀티플레이 (방 이름 + 비밀번호)</h3>
+            <p class="text-xs text-neutral-300">
+              • 방장이 <strong>방 이름과 비밀번호</strong>를 정해 방을 만들고, 친구가 같은 방 이름·비밀번호를 입력해 합류합니다.<br>
+              • 2명 이상 모이면 방장이 시작할 수 있으며, 3인·4인에서도 <strong>모든 유저가 자신을 정면에 두고</strong> 상대를 인원수에 맞게 봅니다.<br>
+              • 총구 방향, CRT 총알 모니터, 아이템 위치가 모든 유저 화면에서 각자 기준으로 동일하게 보입니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 py-2.5 border-t border-[#242930] text-right shrink-0 bg-[#0a0c0f]">
+        <button onclick="closeGuideModal()" class="px-4 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded text-xs font-mono-crt">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    /* -----------------------------------------------------------
+       1. PROCEDURAL WEB AUDIO SYNTHESIZER
+    ----------------------------------------------------------- */
+    class SoundFX {
+      constructor() { this.ctx = null; this.muted = false; }
+      init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+      toggleMute() {
+        this.muted = !this.muted;
+        document.getElementById('menu-mute-btn').textContent = this.muted ? '🔇 OFF' : '🔊 ON';
+        document.getElementById('hud-mute-btn').textContent = this.muted ? '🔇' : '🔊';
+      }
+      playClick(freq = 640) {
+        if (this.muted) return;
+        try {
+          this.init();
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(110, this.ctx.currentTime + 0.08);
+          g.gain.setValueAtTime(0.3, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.08);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.09);
+        } catch (e) {}
+      }
+      playCrateLatch() {
+        if (this.muted) return;
+        try {
+          this.init();
+          [0, 0.09].forEach((d, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(i === 0 ? 220 : 340, this.ctx.currentTime + d);
+            osc.frequency.exponentialRampToValueAtTime(90, this.ctx.currentTime + d + 0.08);
+            g.gain.setValueAtTime(0.25, this.ctx.currentTime + d);
+            g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + d + 0.08);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(this.ctx.currentTime + d);
+            osc.stop(this.ctx.currentTime + d + 0.09);
+          });
+        } catch (e) {}
+      }
+      playPump() {
+        if (this.muted) return;
+        try {
+          this.init();
+          [0, 0.14].forEach((delay, idx) => {
+            const len = Math.floor(this.ctx.sampleRate * 0.09);
+            const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+            const src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            const filter = this.ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.value = idx === 0 ? 920 : 1380;
+            const g = this.ctx.createGain();
+            g.gain.value = 0.45;
+            src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+            src.start(this.ctx.currentTime + delay);
+          });
+        } catch (e) {}
+      }
+      playBlast() {
+        if (this.muted) return;
+        try {
+          this.init();
+          const dur = 0.7;
+          const len = Math.floor(this.ctx.sampleRate * dur);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.16));
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(1150, this.ctx.currentTime);
+          filter.frequency.exponentialRampToValueAtTime(85, this.ctx.currentTime + dur);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.95, this.ctx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + dur);
+          src.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+          src.start();
+
+          const sub = this.ctx.createOscillator();
+          const sg = this.ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(135, this.ctx.currentTime);
+          sub.frequency.exponentialRampToValueAtTime(26, this.ctx.currentTime + 0.38);
+          sg.gain.setValueAtTime(0.85, this.ctx.currentTime);
+          sg.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.38);
+          sub.connect(sg); sg.connect(this.ctx.destination);
+          sub.start(); sub.stop(this.ctx.currentTime + 0.39);
+        } catch (e) {}
+      }
+      playItemUse(good = true) {
+        if (this.muted) return;
+        try {
+          this.init();
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = 'sine';
+          const now = this.ctx.currentTime;
+          osc.frequency.setValueAtTime(good ? 480 : 280, now);
+          osc.frequency.setValueAtTime(good ? 720 : 150, now + 0.08);
+          g.gain.setValueAtTime(0.24, now);
+          g.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+          osc.connect(g); g.connect(this.ctx.destination);
+          osc.start(); osc.stop(now + 0.23);
+        } catch (e) {}
+      }
+    }
+    const sfx = new SoundFX();
+    window.toggleMute = () => sfx.toggleMute();
+
+    /* -----------------------------------------------------------
+       2. ITEM DEFINITIONS
+    ----------------------------------------------------------- */
+    const ITEM_DEFS = {
+      magnifier: {
+        id: 'magnifier', name: '돋보기', tag: '공용', color: 0x38bdf8,
+        desc: '현재 약실의 탄환(실탄/공포탄)을 몰래 확인합니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><circle cx="17" cy="17" r="10" fill="rgba(41,151,255,0.22)" stroke="#93c5fd" stroke-width="2.5"/><line x1="25" y1="25" x2="35" y2="35" stroke="#d97706" stroke-width="4" stroke-linecap="round"/></svg>`
+      },
+      beer: {
+        id: 'beer', name: '맥주', tag: '공용', color: 0xf59e0b,
+        desc: '현재 약실의 탄환을 발사하지 않고 밖으로 배출합니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="12" y="12" width="16" height="22" rx="2" fill="#d97706" stroke="#fbbf24" stroke-width="1.5"/><path d="M12 12 Q20 6 28 12" fill="#f3f4f6"/></svg>`
+      },
+      cigarette: {
+        id: 'cigarette', name: '담배', tag: '공용', color: 0xf97316,
+        desc: '체력을 1칸 회복합니다. (서든데스 시 회복 불가)',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="6" y="18" width="22" height="6" fill="#f3f4f6"/><rect x="28" y="18" width="6" height="6" fill="#ea580c"/><circle cx="5" cy="21" r="2" fill="#ef4444"/></svg>`
+      },
+      handsaw: {
+        id: 'handsaw', name: '쇠톱', tag: '공용', color: 0xef4444,
+        desc: '총열을 잘라 다음 1회 사격 피해량을 2배(2 DMG)로 만듭니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><path d="M6 14 L28 14 L26 24 L6 20 Z" fill="#9ca3af"/><path d="M28 12 L35 12 L35 26 L27 26 Z" fill="#b45309"/></svg>`
+      },
+      handcuffs: {
+        id: 'handcuffs', name: '수갑', tag: '1:1 전용', color: 0x9ca3af,
+        desc: '상대의 다음 턴을 1회 건너뜁니다. (연속 사용 불가)',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><circle cx="12" cy="24" r="7" fill="none" stroke="#9ca3af" stroke-width="3"/><circle cx="28" cy="24" r="7" fill="none" stroke="#9ca3af" stroke-width="3"/><line x1="17" y1="19" x2="23" y2="19" stroke="#d1d5db" stroke-width="2.5"/></svg>`
+      },
+      phone: {
+        id: 'phone', name: '대포폰', tag: '공용', color: 0x39ff14,
+        desc: '남은 탄창 중 무작위 순서 탄환 1개의 정체를 알려줍니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="12" y="8" width="16" height="26" rx="2" fill="#1f2937" stroke="#6b7280" stroke-width="2"/><rect x="15" y="12" width="10" height="9" fill="#39ff14"/></svg>`
+      },
+      inverter: {
+        id: 'inverter', name: '변환기', tag: '공용', color: 0x06b6d4,
+        desc: '현재 약실의 탄환을 반대로 바꿉니다. (실탄 ↔ 공포탄)',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="9" y="11" width="22" height="18" rx="3" fill="#374151" stroke="#38bdf8" stroke-width="2"/><path d="M14 20 L26 20" stroke="#38bdf8" stroke-width="2"/></svg>`
+      },
+      adrenaline: {
+        id: 'adrenaline', name: '아드레날린', tag: '공용', color: 0xf43f5e,
+        desc: '상대의 아이템 1개를 훔쳐 즉시 사용합니다. (아드레날린 제외)',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="16" y="10" width="8" height="18" fill="rgba(239,68,68,0.45)" stroke="#f87171" stroke-width="2"/><line x1="20" y1="4" x2="20" y2="10" stroke="#e5e7eb" stroke-width="2"/></svg>`
+      },
+      medicine: {
+        id: 'medicine', name: '유통기한 지난 약', tag: '공용', color: 0xfb923c,
+        desc: '50% 확률로 체력 +2 회복, 50% 확률로 체력 -1 감소합니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="12" y="13" width="16" height="20" rx="2" fill="#7c2d12" stroke="#fb923c" stroke-width="2"/><text x="20" y="27" text-anchor="middle" fill="#fed7aa" font-size="11" font-weight="bold">?</text></svg>`
+      },
+      jammer: {
+        id: 'jammer', name: '재머', tag: '다인·온라인', color: 0x818cf8,
+        desc: '지목한 상대 1명의 다음 턴을 차단합니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="10" y="14" width="20" height="16" rx="2" fill="#312e81" stroke="#818cf8" stroke-width="2"/><circle cx="20" cy="22" r="3" fill="#f43f5e"/></svg>`
+      },
+      remote: {
+        id: 'remote', name: '리모컨', tag: '다인·온라인', color: 0xfbbf24,
+        desc: '게임의 턴 진행 방향(시계 ↔ 반시계)을 반전시킵니다.',
+        svg: `<svg viewBox="0 0 40 40" class="w-5 h-5"><rect x="13" y="8" width="14" height="24" rx="3" fill="#1e293b" stroke="#fbbf24" stroke-width="2"/><circle cx="20" cy="14" r="2.5" fill="#ef4444"/></svg>`
+      }
+    };
+
+    const SP_POOL = ['magnifier', 'beer', 'cigarette', 'handsaw', 'handcuffs', 'phone', 'inverter', 'adrenaline', 'medicine'];
+    const MP_POOL = ['magnifier', 'beer', 'cigarette', 'handsaw', 'jammer', 'remote', 'phone', 'inverter', 'adrenaline', 'medicine'];
+
+    function getActiveItemPool() {
+      if (state.gameMode === 'online') return MP_POOL;
+      return state.dealerCount >= 2 ? MP_POOL : SP_POOL;
+    }
+    function getRoundItemQuota(roundNum) { return roundNum === 1 ? 2 : (roundNum === 2 ? 3 : 4); }
+    function getRoundMaxHp(roundNum) { return roundNum === 1 ? 3 : (roundNum === 2 ? 4 : 5); }
+
+    /* -----------------------------------------------------------
+       3. EGO-CENTRIC 3D SEAT LAYOUT & THREE.JS SCENE
+       모든 플레이어는 자신을 남쪽(relSeat 0)에 두고 인원수에 맞는
+       배치(2인 마주보기 / 3인 삼각형 / 4인 사각형)로 상대를 봅니다.
+    ----------------------------------------------------------- */
+    let scene, camera, renderer, raycaster, mouseVec;
+    let tableMesh, frontTrimMesh, backTrimMesh, leftTrimMesh, rightTrimMesh;
+    let crtGroup, crtGlow;
+    let tablePadMeshes = [];
+    let opponentRigs = [];
+    let bloodDrops = [];
+    let shotgunGroup, barrelTipMesh, sawedGlowRing;
+    let playerCrateGroup, playerCrateLid, dealerCrateGroup, dealerCrateLid;
+    let tableItemMeshes = [];
+    let flyingProps = [];
+    let crtCanvas, crtCtx, crtTexture;
+    let overheadLight;
+
+    let currentAimShooterUid = null;
+    let currentAimTargetUid = null;
+    let inspectedOpponentKey = null;
+
+    const CAM_ANGLES = {
+      tableDefault: { pos: new THREE.Vector3(0, 3.85, 5.65),  look: new THREE.Vector3(0, 1.05, -1.35) },
+      crateInspect: { pos: new THREE.Vector3(0, 4.65, 3.85),  look: new THREE.Vector3(0, 0.25, 0.15) },
+      crtMonitor:   { pos: new THREE.Vector3(-2.1, 2.35, 2.0), look: new THREE.Vector3(-2.85, 1.25, -1.7) },
+      shotgunReady: { pos: new THREE.Vector3(0, 3.35, 5.25),  look: new THREE.Vector3(0, 1.15, -1.0) },
+      dealerAction: { pos: new THREE.Vector3(0.35, 3.1, 4.55), look: new THREE.Vector3(0, 2.15, -3.1) }
+    };
+
+    let targetCamPos = CAM_ANGLES.tableDefault.pos.clone();
+    let targetCamLook = CAM_ANGLES.tableDefault.look.clone();
+    let currentCamLook = CAM_ANGLES.tableDefault.look.clone();
+    let pointerParallax = { x: 0, y: 0 };
+
+    let shotgunTargetPos = new THREE.Vector3(0, 0.34, 0.25);
+    let shotgunTargetRot = new THREE.Euler(0, 0, 0);
+
+    function getTotalParticipantCount() {
+      if (state.players && state.players.length >= 2) return state.players.length;
+      return state.dealerCount + 1;
+    }
+
+    function getMyViewingIndex() {
+      if (!state.players || state.players.length === 0) return 0;
+      const idx = state.players.findIndex(p => p.uid === myUid);
+      return idx !== -1 ? idx : 0; // 관전자는 P0 시점
+    }
+
+    function getEgoSeatCoords(uid) {
+      const total = getTotalParticipantCount();
+      let relSeat = 0;
+
+      if (state.players && state.players.length >= 2) {
+        const myIdx = getMyViewingIndex();
+        const targetIdx = state.players.findIndex(p => p.uid === uid);
+        if (targetIdx !== -1) relSeat = (targetIdx - myIdx + total) % total;
+      } else {
+        if (uid === 'player-self') relSeat = 0;
+        else if (uid === 'dealer-1') relSeat = 1;
+        else if (uid === 'dealer-2') relSeat = 2;
+        else if (uid === 'dealer-3') relSeat = 3;
+      }
+
+      if (total <= 2) {
+        return relSeat === 0
+          ? { relSeat: 0, seatX: 0, seatZ: 3.35 }
+          : { relSeat: 1, seatX: 0, seatZ: -3.35 };
+      }
+
+      if (total === 3) {
+        if (relSeat === 0) return { relSeat: 0, seatX: 0, seatZ: 4.65 };
+        if (relSeat === 1) return { relSeat: 1, seatX: -3.95, seatZ: -2.35 };
+        return { relSeat: 2, seatX: 3.95, seatZ: -2.35 };
+      }
+
+      const sqR = 5.85;
+      if (relSeat === 0) return { relSeat: 0, seatX: 0, seatZ: sqR };
+      if (relSeat === 1) return { relSeat: 1, seatX: -sqR, seatZ: 0 };
+      if (relSeat === 2) return { relSeat: 2, seatX: 0, seatZ: -sqR };
+      return { relSeat: 3, seatX: sqR, seatZ: 0 };
+    }
+
+    function getPlayerSeatZ() {
+      const total = getTotalParticipantCount();
+      if (total >= 4) return 5.85;
+      if (total === 3) return 4.65;
+      return 3.35;
+    }
+
+    function getHeadWorldPos(uid) {
+      const { relSeat, seatX, seatZ } = getEgoSeatCoords(uid);
+      return new THREE.Vector3(seatX, relSeat === 0 ? 2.20 : 2.25, seatZ);
+    }
+
+    function getSeatSlotTransform(uid, slotIdx) {
+      const total = getTotalParticipantCount();
+      const { seatX, seatZ } = getEgoSeatCoords(uid);
+      const len = Math.hypot(seatX, seatZ) || 1;
+      const fwdX = -seatX / len;
+      const fwdZ = -seatZ / len;
+      const rightX = -fwdZ;
+      const rightZ = fwdX;
+      const yaw = Math.atan2(fwdX, fwdZ);
+
+      const row = Math.floor(slotIdx / 4);
+      const col = slotIdx % 4;
+      const baseDist = total >= 4 ? 2.55 : (total === 3 ? 2.35 : 1.95);
+      const forwardDist = baseDist - row * 0.72;
+      const lateralOffset = (col - 1.5) * 0.78;
+
+      const x = seatX + fwdX * forwardDist + rightX * lateralOffset;
+      const z = seatZ + fwdZ * forwardDist + rightZ * lateralOffset;
+      return { pos: new THREE.Vector3(x, 0.18, z), yaw };
+    }
+
+    function getDefaultTableCam() {
+      const total = getTotalParticipantCount();
+      if (total === 3) return { pos: new THREE.Vector3(0, 4.85, 7.65), look: new THREE.Vector3(0, 1.15, -0.65) };
+      if (total >= 4) return { pos: new THREE.Vector3(0, 5.45, 8.95), look: new THREE.Vector3(0, 1.20, -0.45) };
+      return { pos: new THREE.Vector3(0, 3.85, 5.65), look: new THREE.Vector3(0, 1.05, -1.35) };
+    }
+
+    function aimCameraAtTarget(shooterUid, targetUid) {
+      currentAimShooterUid = shooterUid;
+      currentAimTargetUid = targetUid;
+
+      const shooterHead = getHeadWorldPos(shooterUid);
+      const targetHead = getHeadWorldPos(targetUid);
+      const isSelf = shooterUid === targetUid;
+      const viewerSeat = getEgoSeatCoords(targetUid);
+      const isViewerTarget = viewerSeat.relSeat === 0;
+      const baseCam = getDefaultTableCam();
+
+      if (isSelf && isViewerTarget) {
+        // 내가 나 자신을 겨눔: 카메라 그대로, 총구는 내 쪽으로
+        targetCamPos.copy(baseCam.pos);
+        targetCamLook.copy(baseCam.look);
+        const pSeatZ = getPlayerSeatZ();
+        shotgunTargetPos.set(0, 1.42, pSeatZ - 1.35);
+        shotgunTargetRot.set(0.26, -Math.PI / 2, -0.22);
+        return;
+      }
+
+      if (isSelf) {
+        // 다른 플레이어가 자기 자신을 겨눔: 그 사람 쪽으로 총구가 향함
+        targetCamPos.set(baseCam.pos.x + targetHead.x * 0.16, baseCam.pos.y - 0.18, baseCam.pos.z - 0.35);
+        targetCamLook.set(
+          THREE.MathUtils.lerp(baseCam.look.x, targetHead.x, 0.24),
+          THREE.MathUtils.lerp(baseCam.look.y, 1.85, 0.24),
+          THREE.MathUtils.lerp(baseCam.look.z, targetHead.z, 0.24)
+        );
+        const dirFromCenter = targetHead.clone().setY(0).normalize();
+        const gunPos = targetHead.clone().sub(dirFromCenter.clone().multiplyScalar(1.65));
+        shotgunTargetPos.set(gunPos.x, 1.55, gunPos.z);
+        shotgunTargetRot.set(0.22, Math.atan2(-dirFromCenter.z, dirFromCenter.x), -0.2);
+        return;
+      }
+
+      // 다른 사람을 겨눔 (내가 타깃이어도 포함: 총구가 내 쪽으로 향함)
+      targetCamPos.set(baseCam.pos.x + targetHead.x * 0.18, baseCam.pos.y - 0.20, baseCam.pos.z - 0.45);
+      targetCamLook.set(
+        THREE.MathUtils.lerp(baseCam.look.x, targetHead.x, 0.28),
+        THREE.MathUtils.lerp(baseCam.look.y, 1.88, 0.28),
+        THREE.MathUtils.lerp(baseCam.look.z, targetHead.z, 0.28)
+      );
+
+      const shotVec = targetHead.clone().sub(shooterHead).setY(0);
+      const dist = shotVec.length() || 1;
+      const shotDir = shotVec.clone().divideScalar(dist);
+      const gunBackDist = Math.min(2.35, dist * 0.38);
+      const gunPos = targetHead.clone().sub(shotDir.clone().multiplyScalar(gunBackDist));
+
+      shotgunTargetPos.set(gunPos.x, 1.65, gunPos.z);
+      shotgunTargetRot.set(0, Math.atan2(-shotDir.z, shotDir.x), 0.06);
+    }
+
+    function setCameraAngle(key, customLookX = null, customLookZ = null) {
+      if (!CAM_ANGLES[key]) return;
+      currentAimShooterUid = null;
+      currentAimTargetUid = null;
+
+      const baseCam = getDefaultTableCam();
+      targetCamPos.copy(CAM_ANGLES[key].pos);
+      targetCamLook.copy(CAM_ANGLES[key].look);
+
+      if (key === 'tableDefault') {
+        targetCamPos.copy(baseCam.pos);
+        targetCamLook.copy(baseCam.look);
+      } else if (key === 'shotgunReady') {
+        targetCamPos.set(baseCam.pos.x, baseCam.pos.y - 0.18, baseCam.pos.z - 0.25);
+        targetCamLook.copy(baseCam.look);
+      } else if (key === 'dealerAction') {
+        const shiftX = (customLookX || 0) * 0.16;
+        targetCamPos.set(baseCam.pos.x + shiftX, baseCam.pos.y - 0.15, baseCam.pos.z - 0.30);
+        targetCamLook.set(
+          THREE.MathUtils.lerp(baseCam.look.x, customLookX || 0, 0.22),
+          THREE.MathUtils.lerp(baseCam.look.y, 1.75, 0.22),
+          THREE.MathUtils.lerp(baseCam.look.z, customLookZ || -2.0, 0.22)
+        );
+      } else if (key === 'crtMonitor' && crtGroup) {
+        const cx = crtGroup.position.x;
+        const cz = crtGroup.position.z;
+        const fwdX = Math.sin(crtGroup.rotation.y);
+        const fwdZ = Math.cos(crtGroup.rotation.y);
+        targetCamPos.set(cx + fwdX * 2.55, 2.35, cz + fwdZ * 2.55);
+        targetCamLook.set(cx, 1.18, cz);
+      }
+    }
+
+    function initThreeScene() {
+      const canvas = document.getElementById('webgl-canvas');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x040506);
+      scene.fog = new THREE.FogExp2(0x040506, 0.044);
+
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(CAM_ANGLES.tableDefault.pos);
+
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      raycaster = new THREE.Raycaster();
+      mouseVec = new THREE.Vector2();
+
+      scene.add(new THREE.AmbientLight(0x2c343d, 0.95));
+
+      overheadLight = new THREE.SpotLight(0xffdca8, 2.75, 32, Math.PI / 2.2, 0.45, 1.0);
+      overheadLight.position.set(0, 8.6, 0.1);
+      overheadLight.castShadow = true;
+      overheadLight.shadow.mapSize.width = 1024;
+      overheadLight.shadow.mapSize.height = 1024;
+      scene.add(overheadLight);
+
+      crtGlow = new THREE.PointLight(0x39ff14, 0.95, 7);
+      crtGlow.position.set(-2.85, 1.5, -1.4);
+      scene.add(crtGlow);
+
+      const dealerRim = new THREE.PointLight(0xdc143c, 0.85, 14);
+      dealerRim.position.set(0, 3.5, -4.6);
+      scene.add(dealerRim);
+
+      buildIndustrialTable();
+      buildCrtMonitor();
+      rebuildTableParticipants();
+      buildShotgunModel();
+      buildSupplyCrates();
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        pointerParallax.x = (e.clientX / window.innerWidth - 0.5) * 2;
+        pointerParallax.y = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+
+      canvas.addEventListener('click', (e) => {
+        if (document.getElementById('hud-layer').classList.contains('hidden')) return;
+        mouseVec.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseVec.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseVec, camera);
+
+        const gunHits = raycaster.intersectObjects(shotgunGroup.children, true);
+        if (gunHits.length > 0) {
+          window.onPickupShotgunClick();
+          return;
+        }
+
+        const itemHits = raycaster.intersectObjects(tableItemMeshes, false);
+        if (itemHits.length > 0) {
+          const data = itemHits[0].object.userData;
+          if (data.ownerSide === 'player') {
+            window.onHudItemClick(data.slotIdx, e.clientX, e.clientY);
+          } else if (data.ownerSide === 'opponent') {
+            window.onOpponentItemClick(e, data.ownerUid, data.slotIdx);
+          }
+        }
+      });
+    }
+
+    function buildIndustrialTable() {
+      tableMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(8.6, 0.45, 5.6),
+        new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.7, metalness: 0.55 })
+      );
+      tableMesh.position.set(0, -0.22, 0);
+      tableMesh.receiveShadow = true;
+      scene.add(tableMesh);
+
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0x2e343c, roughness: 0.5, metalness: 0.75 });
+      frontTrimMesh = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.54, 0.18), trimMat);
+      frontTrimMesh.position.set(0, -0.18, 2.8);
+      scene.add(frontTrimMesh);
+
+      backTrimMesh = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.54, 0.18), trimMat);
+      backTrimMesh.position.set(0, -0.18, -2.8);
+      scene.add(backTrimMesh);
+
+      leftTrimMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.54, 5.76), trimMat);
+      leftTrimMesh.position.set(-4.35, -0.18, 0);
+      scene.add(leftTrimMesh);
+
+      rightTrimMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.54, 5.76), trimMat);
+      rightTrimMesh.position.set(4.35, -0.18, 0);
+      scene.add(rightTrimMesh);
+
+      rebuildTablePads();
+    }
+
+    function rebuildTablePads() {
+      tablePadMeshes.forEach(m => scene.remove(m));
+      tablePadMeshes = [];
+
+      const padGeo = new THREE.BoxGeometry(0.66, 0.025, 0.66);
+      const padMat = new THREE.MeshStandardMaterial({ color: 0x0c0e11, roughness: 0.9 });
+
+      const activeUids = (state.players && state.players.length >= 2)
+        ? state.players.map(p => p.uid)
+        : ['player-self', ...opponentRigs.map(r => r.uid)];
+
+      activeUids.forEach(uid => {
+        for (let i = 0; i < 8; i++) {
+          const { pos, yaw } = getSeatSlotTransform(uid, i);
+          const pad = new THREE.Mesh(padGeo, padMat);
+          pad.position.set(pos.x, 0.014, pos.z);
+          pad.rotation.y = yaw;
+          pad.receiveShadow = true;
+          scene.add(pad);
+          tablePadMeshes.push(pad);
+        }
+      });
+    }
+
+    function updateTableForParticipantCount(totalCount) {
+      if (!tableMesh) return;
+      const w = totalCount >= 4 ? 11.2 : (totalCount === 3 ? 10.6 : 8.6);
+      const d = totalCount >= 4 ? 11.2 : (totalCount === 3 ? 8.4 : 5.6);
+
+      tableMesh.scale.set(w / 8.6, 1, d / 5.6);
+      frontTrimMesh.scale.set((w + 0.2) / 8.8, 1, 1);
+      frontTrimMesh.position.z = d / 2;
+
+      backTrimMesh.scale.set((w + 0.2) / 8.8, 1, 1);
+      backTrimMesh.position.z = -d / 2;
+
+      leftTrimMesh.scale.set(1, 1, (d + 0.16) / 5.76);
+      leftTrimMesh.position.x = -w / 2 - 0.05;
+
+      rightTrimMesh.scale.set(1, 1, (d + 0.16) / 5.76);
+      rightTrimMesh.position.x = w / 2 + 0.05;
+
+      // CRT 총알 모니터는 모든 유저 화면에서 동일한 (자기 기준) 위치
+      if (crtGroup) {
+        if (totalCount <= 2) {
+          crtGroup.position.set(-2.95, 0.92, -1.75);
+          crtGroup.rotation.y = 0.44;
+        } else if (totalCount === 3) {
+          crtGroup.position.set(0, 0.92, -3.35);
+          crtGroup.rotation.y = 0;
+        } else {
+          crtGroup.position.set(-4.15, 0.92, -4.15);
+          crtGroup.rotation.y = 0.78;
+        }
+        if (crtGlow) {
+          crtGlow.position.set(
+            crtGroup.position.x + Math.sin(crtGroup.rotation.y) * 0.9,
+            1.5,
+            crtGroup.position.z + Math.cos(crtGroup.rotation.y) * 0.9
+          );
+        }
+      }
+
+      if (camera) {
+        camera.fov = totalCount >= 4 ? 56 : (totalCount === 3 ? 53 : 48);
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    function buildCrtMonitor() {
+      crtGroup = new THREE.Group();
+      crtGroup.position.set(-2.95, 0.92, -1.75);
+      crtGroup.rotation.y = 0.44;
+
+      const casing = new THREE.Mesh(
+        new THREE.BoxGeometry(1.65, 1.35, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0x22262b, roughness: 0.65, metalness: 0.45 })
+      );
+      casing.castShadow = true;
+      crtGroup.add(casing);
+
+      crtCanvas = document.createElement('canvas');
+      crtCanvas.width = 256;
+      crtCanvas.height = 192;
+      crtCtx = crtCanvas.getContext('2d');
+      crtTexture = new THREE.CanvasTexture(crtCanvas);
+
+      const screen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.38, 1.05),
+        new THREE.MeshBasicMaterial({ map: crtTexture })
+      );
+      screen.position.set(0, 0.05, 0.685);
+      crtGroup.add(screen);
+
+      updateCrtScreenTexture('SYSTEM READY', 0, 0);
+      scene.add(crtGroup);
+    }
+
+    function updateCrtScreenTexture(title, liveCount, blankCount) {
+      if (!crtCtx) return;
+      crtCtx.fillStyle = '#050d07';
+      crtCtx.fillRect(0, 0, 256, 192);
+      crtCtx.strokeStyle = '#39ff14';
+      crtCtx.lineWidth = 4;
+      crtCtx.strokeRect(8, 8, 240, 176);
+
+      crtCtx.fillStyle = '#39ff14';
+      crtCtx.font = 'bold 18px monospace';
+      crtCtx.textAlign = 'center';
+      crtCtx.fillText(title, 128, 36);
+
+      if (liveCount > 0 || blankCount > 0) {
+        crtCtx.fillStyle = '#ff3b3b';
+        crtCtx.font = 'bold 21px monospace';
+        crtCtx.fillText(`LIVE  : ${liveCount}`, 128, 82);
+
+        crtCtx.fillStyle = '#3b9eff';
+        crtCtx.fillText(`BLANK : ${blankCount}`, 128, 118);
+
+        const total = liveCount + blankCount;
+        const startX = 128 - (total * 21) / 2;
+        for (let i = 0; i < total; i++) {
+          crtCtx.fillStyle = i < liveCount ? '#ff2a2a' : '#2997ff';
+          crtCtx.fillRect(startX + i * 21, 138, 14, 30);
+        }
+      } else {
+        crtCtx.fillStyle = '#ffb000';
+        crtCtx.font = '15px monospace';
+        crtCtx.fillText('12-GAUGE CHAMBER', 128, 105);
+      }
+      if (crtTexture) crtTexture.needsUpdate = true;
+    }
+
+    function createGrotesqueCharacterRig(archetype, seatX, seatZ, uid, displayName, isHumanOnline = false) {
+      const group = new THREE.Group();
+      group.position.set(seatX, 2.25, seatZ);
+      group.rotation.y = Math.atan2(-seatX, -seatZ);
+
+      const head = new THREE.Group();
+
+      const bloodMat = new THREE.MeshStandardMaterial({ color: 0x6b0404, emissive: 0x1f0000, roughness: 0.18, metalness: 0.1 });
+
+      const darkSkinMat = new THREE.MeshStandardMaterial({
+        color: archetype === 'hollow' ? 0x3b3836 : (archetype === 'cyclops' ? 0x22181a : 0x16181c),
+        roughness: 0.78,
+        metalness: 0.18
+      });
+
+      const skull = new THREE.Mesh(new THREE.SphereGeometry(0.76, 26, 26), darkSkinMat);
+      if (archetype === 'hollow') skull.scale.set(0.86, 1.28, 0.9);
+      else if (archetype === 'cyclops') skull.scale.set(1.04, 1.12, 0.98);
+      else skull.scale.set(0.92, 1.2, 0.95);
+      skull.castShadow = true;
+      head.add(skull);
+
+      const brow = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.14, 0.35),
+        new THREE.MeshStandardMaterial({ color: 0x0b0c0e, roughness: 0.9 })
+      );
+      brow.position.set(0, 0.28, 0.58);
+      brow.rotation.z = archetype === 'hollow' ? -0.14 : 0.09;
+      head.add(brow);
+
+      const eyeSockets = [];
+      const eyeMeshes = [];
+
+      if (archetype === 'cyclops') {
+        const socket = new THREE.Mesh(new THREE.SphereGeometry(0.23, 16, 16), new THREE.MeshBasicMaterial({ color: 0x0b0708 }));
+        socket.position.set(0, 0.16, 0.67);
+        head.add(socket);
+
+        const eyeball = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), new THREE.MeshBasicMaterial({ color: 0xe6deda }));
+        eyeball.position.set(0, 0.16, 0.71);
+        head.add(eyeball);
+
+        const slitPupil = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.23, 0.05), new THREE.MeshBasicMaterial({ color: 0x990000 }));
+        slitPupil.position.set(0, 0.16, 0.90);
+        head.add(slitPupil);
+
+        eyeSockets.push(new THREE.Vector3(0.04, 0.01, 0.76));
+        eyeMeshes.push(slitPupil);
+      } else {
+        const eyeColor = isHumanOnline ? 0x39ff14 : (archetype === 'hollow' ? 0xff4d4d : 0xffb000);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: eyeColor });
+
+        for (const side of [-1, 1]) {
+          const socket = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 14), new THREE.MeshBasicMaterial({ color: 0x080709 }));
+          socket.position.set(side * 0.27, 0.14, 0.63);
+          head.add(socket);
+
+          const scaleR = side === -1 ? 1.16 : 0.86;
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11 * scaleR, 14, 14), eyeMat);
+          eye.position.set(side * 0.27, 0.14, 0.69);
+          head.add(eye);
+          eyeMeshes.push(eye);
+
+          const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 10), new THREE.MeshBasicMaterial({ color: 0x050000 }));
+          pupil.position.set(side * 0.27, 0.14, 0.78);
+          head.add(pupil);
+
+          if (side === -1) eyeSockets.push(new THREE.Vector3(side * 0.27, 0.02, 0.73));
+        }
+      }
+
+      eyeSockets.forEach((origin) => {
+        const len = 0.24;
+        const streak = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.012, len, 6), bloodMat);
+        streak.position.set(origin.x, origin.y - len * 0.45, origin.z - 0.015);
+        streak.rotation.x = -0.18;
+        head.add(streak);
+      });
+
+      const mouthGroup = new THREE.Group();
+      const darkMouthCavity = new THREE.Mesh(
+        new THREE.BoxGeometry(0.68, 0.13, 0.11),
+        new THREE.MeshStandardMaterial({ color: 0x060507, roughness: 0.95 })
+      );
+      darkMouthCavity.position.set(0, -0.32, 0.67);
+      mouthGroup.add(darkMouthCavity);
+
+      const innerGum = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.035, 0.115),
+        new THREE.MeshStandardMaterial({ color: 0x3b0909, roughness: 0.5 })
+      );
+      innerGum.position.set(0, -0.27, 0.672);
+      mouthGroup.add(innerGum);
+
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xe0d8c8, roughness: 0.42 });
+      const stainedToothMat = new THREE.MeshStandardMaterial({ color: 0xb8a389, roughness: 0.5 });
+
+      for (let i = -4; i <= 4; i++) {
+        const isStained = Math.abs(i) % 3 === 1;
+        const toothH = 0.095 + (Math.abs(i) % 3) * 0.025;
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.038, toothH, 5), isStained ? stainedToothMat : toothMat);
+        const curveY = Math.pow(Math.abs(i) * 0.16, 1.8) * (archetype === 'hollow' ? -0.45 : 0.9);
+        tooth.position.set(i * 0.076, -0.29 + curveY, 0.725);
+        tooth.rotation.x = Math.PI;
+        tooth.rotation.z = i * 0.07;
+        mouthGroup.add(tooth);
+      }
+
+      if (archetype === 'hollow') {
+        const stitchMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 });
+        for (let i = -3; i <= 3; i++) {
+          const stitch = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.21, 0.045), stitchMat);
+          stitch.position.set(i * 0.105, -0.32, 0.745);
+          stitch.rotation.z = i % 2 === 0 ? 0.16 : -0.16;
+          mouthGroup.add(stitch);
+        }
+      }
+
+      const mouthBleedOrigins = [new THREE.Vector3(0.31, -0.31, 0.70)];
+      mouthBleedOrigins.forEach((mo) => {
+        const streamLen = 0.22;
+        const stream = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.014, streamLen, 6), bloodMat);
+        stream.position.set(mo.x, mo.y - streamLen * 0.45, mo.z - 0.03);
+        stream.rotation.x = 0.22;
+        mouthGroup.add(stream);
+      });
+
+      head.add(mouthGroup);
+      group.add(head);
+
+      const handGeo = new THREE.BoxGeometry(0.42, 0.20, 0.52);
+      const handMat = new THREE.MeshStandardMaterial({ color: 0x111215, roughness: 0.6 });
+      const handL = new THREE.Mesh(handGeo, handMat);
+      handL.position.set(-0.85, -1.75, 1.15);
+      group.add(handL);
+
+      const handR = new THREE.Mesh(handGeo, handMat);
+      handR.position.set(0.85, -1.75, 1.15);
+      group.add(handR);
+
+      const plateCanvas = document.createElement('canvas');
+      plateCanvas.width = 384;
+      plateCanvas.height = 96;
+      const plateCtx = plateCanvas.getContext('2d');
+      const plateTex = new THREE.CanvasTexture(plateCanvas);
+      const plateMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.95, 0.48),
+        new THREE.MeshBasicMaterial({ map: plateTex, transparent: true })
+      );
+      plateMesh.position.set(0, 1.24, 0.2);
+      group.add(plateMesh);
+
+      scene.add(group);
+
+      const rig = {
+        uid, name: displayName, archetype, seatX, seatZ,
+        group, head, mouthGroup, eyeMeshes, handL, handR,
+        plateCanvas, plateCtx, plateTex, bloodMat,
+        bleedPoints: [...eyeSockets, ...mouthBleedOrigins],
+        phaseOffset: Math.random() * Math.PI * 2
+      };
+
+      updateOpponentRigNameplate(rig, displayName, 3, 3, false, false);
+      return rig;
+    }
+
+    function updateOpponentRigNameplate(rig, name, hp, maxHp, isTurn, isDead) {
+      const ctx = rig.plateCtx;
+      if (!ctx) return;
+      ctx.clearRect(0, 0, 384, 96);
+      ctx.fillStyle = isDead ? 'rgba(25, 8, 8, 0.7)' : (isTurn ? 'rgba(42, 12, 12, 0.92)' : 'rgba(8, 12, 16, 0.82)');
+      ctx.fillRect(10, 10, 364, 76);
+      ctx.strokeStyle = isDead ? '#662222' : (isTurn ? '#ff2a2a' : '#ffb000');
+      ctx.lineWidth = isTurn ? 5 : 3;
+      ctx.strokeRect(10, 10, 364, 76);
+
+      ctx.fillStyle = isDead ? '#888888' : (isTurn ? '#ff6b6b' : '#ffb000');
+      ctx.font = 'bold 25px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(isDead ? `${name} [DEAD]` : name, 192, 46);
+
+      ctx.fillStyle = isDead ? '#ff4444' : '#39ff14';
+      ctx.font = 'bold 20px monospace';
+      ctx.fillText(isDead ? 'ELIMINATED' : `HP: ${hp} / ${maxHp}`, 192, 74);
+      if (rig.plateTex) rig.plateTex.needsUpdate = true;
+    }
+
+    /** 현재 상태 기준으로 있어야 할 상대 UID 목록 (나/관전자 시점 제외) */
+    function expectedRigUids() {
+      if (state.players && state.players.length >= 2) {
+        const myIdx = getMyViewingIndex();
+        return state.players.filter((p, idx) => idx !== myIdx).map(p => p.uid);
+      }
+      return Array.from({ length: state.dealerCount }, (_, i) => `dealer-${i + 1}`);
+    }
+    function rigsMatchState() {
+      const exp = expectedRigUids().slice().sort().join('|');
+      const cur = opponentRigs.map(r => r.uid).sort().join('|');
+      return exp === cur;
+    }
+
+    function rebuildTableParticipants() {
+      if (!scene) return;
+      opponentRigs.forEach(r => scene.remove(r.group));
+      opponentRigs = [];
+      bloodDrops.forEach(d => scene.remove(d.mesh));
+      bloodDrops = [];
+
+      const totalCount = getTotalParticipantCount();
+      updateTableForParticipantCount(totalCount);
+
+      const archetypes = ['butcher', 'hollow', 'cyclops'];
+
+      if (state.players && state.players.length >= 2) {
+        const myIdx = getMyViewingIndex();
+        state.players.forEach((p, idx) => {
+          if (idx === myIdx) return;
+          const { relSeat, seatX, seatZ } = getEgoSeatCoords(p.uid);
+          const arch = archetypes[(relSeat - 1) % archetypes.length];
+          const rig = createGrotesqueCharacterRig(arch, seatX, seatZ, p.uid, p.name, !p.isAI);
+          opponentRigs.push(rig);
+        });
+      } else {
+        const roman = ['I', 'II', 'III'];
+        for (let i = 0; i < state.dealerCount; i++) {
+          const uid = `dealer-${i + 1}`;
+          const { seatX, seatZ } = getEgoSeatCoords(uid);
+          const label = state.dealerCount === 1 ? 'DEALER' : `DEALER ${roman[i]}`;
+          opponentRigs.push(createGrotesqueCharacterRig(archetypes[i % 3], seatX, seatZ, uid, label, false));
+        }
+      }
+
+      rebuildTablePads();
+      syncOpponentNameplates();
+    }
+
+    function syncOpponentNameplates() {
+      const curr = getCurrentPlayer();
+      opponentRigs.forEach(rig => {
+        const p = state.players.find(pl => pl.uid === rig.uid);
+        if (p) {
+          updateOpponentRigNameplate(rig, p.name, p.hp, p.maxHp, curr && curr.uid === p.uid && !p.dead, p.dead);
+        }
+      });
+    }
+
+    function buildShotgunModel() {
+      shotgunGroup = new THREE.Group();
+      shotgunGroup.position.copy(shotgunTargetPos);
+
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x593116, roughness: 0.7 });
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0x3b414a, roughness: 0.35, metalness: 0.8 });
+      const darkSteelMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.45, metalness: 0.75 });
+
+      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.16), woodMat);
+      stock.position.set(-1.1, -0.05, 0);
+      stock.rotation.z = 0.14;
+      stock.castShadow = true;
+      shotgunGroup.add(stock);
+
+      const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.24, 0.18), darkSteelMat);
+      receiver.position.set(-0.3, 0.04, 0);
+      receiver.castShadow = true;
+      shotgunGroup.add(receiver);
+
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.3, 12), steelMat);
+      barrel.rotation.z = Math.PI / 2;
+      barrel.position.set(0.75, 0.09, 0);
+      barrel.castShadow = true;
+      shotgunGroup.add(barrel);
+
+      barrelTipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.48, 12), steelMat);
+      barrelTipMesh.rotation.z = Math.PI / 2;
+      barrelTipMesh.position.set(1.62, 0.09, 0);
+      shotgunGroup.add(barrelTipMesh);
+
+      sawedGlowRing = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.015, 8, 16), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+      sawedGlowRing.rotation.y = Math.PI / 2;
+      sawedGlowRing.position.set(1.38, 0.09, 0);
+      sawedGlowRing.visible = false;
+      shotgunGroup.add(sawedGlowRing);
+
+      const magTube = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.15, 10), darkSteelMat);
+      magTube.rotation.z = Math.PI / 2;
+      magTube.position.set(0.68, 0.01, 0);
+      shotgunGroup.add(magTube);
+
+      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.13, 0.15), woodMat);
+      pump.position.set(0.65, 0.0, 0);
+      shotgunGroup.add(pump);
+
+      scene.add(shotgunGroup);
+    }
+
+    function createSingleCrate(x, z) {
+      const group = new THREE.Group();
+      group.position.set(x, -0.5, z);
+      group.visible = false;
+
+      const mat = new THREE.MeshStandardMaterial({ color: 0x262c34, roughness: 0.45, metalness: 0.75 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.22, 0.8), mat);
+      base.castShadow = true;
+      group.add(base);
+
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.65), new THREE.MeshBasicMaterial({ color: 0x452b06 }));
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.y = 0.115;
+      group.add(glow);
+
+      const lidPivot = new THREE.Group();
+      lidPivot.position.set(0, 0.11, -0.4);
+      const lidMesh = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.08, 0.8), mat);
+      lidMesh.position.set(0, 0.04, 0.4);
+      lidPivot.add(lidMesh);
+      group.add(lidPivot);
+
+      scene.add(group);
+      return { group, lidPivot };
+    }
+
+    function buildSupplyCrates() {
+      const pCrate = createSingleCrate(-2.35, 1.25);
+      playerCrateGroup = pCrate.group;
+      playerCrateLid = pCrate.lidPivot;
+
+      const dCrate = createSingleCrate(2.35, -1.25);
+      dealerCrateGroup = dCrate.group;
+      dealerCrateLid = dCrate.lidPivot;
+    }
+
+    function create3DItemProp(itemId) {
+      const def = ITEM_DEFS[itemId] || ITEM_DEFS.beer;
+      const baseMat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.35, metalness: 0.4 });
+      const frontMat = new THREE.MeshStandardMaterial({
+        color: def.color, emissive: def.color, emissiveIntensity: 0.38, roughness: 0.25, metalness: 0.5
+      });
+      const mats = [baseMat, baseMat, baseMat, baseMat, frontMat, baseMat];
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.42), mats);
+      mesh.castShadow = true;
+      return mesh;
+    }
+
+    function sync3DTableItems() {
+      if (!scene) return;
+      tableItemMeshes.forEach(m => scene.remove(m));
+      tableItemMeshes = [];
+
+      const me = getMyPlayer();
+      if (!me) return;
+
+      me.items.forEach((itemId, idx) => {
+        const mesh = create3DItemProp(itemId);
+        const { pos, yaw } = getSeatSlotTransform(me.uid, idx);
+        mesh.position.copy(pos);
+        mesh.rotation.y = yaw;
+        mesh.userData = { ownerSide: 'player', ownerUid: me.uid, slotIdx: idx, itemId };
+        scene.add(mesh);
+        tableItemMeshes.push(mesh);
+      });
+
+      state.players.filter(p => p.uid !== me.uid && !p.dead).forEach(opp => {
+        opp.items.forEach((itemId, idx) => {
+          const mesh = create3DItemProp(itemId);
+          const { pos, yaw } = getSeatSlotTransform(opp.uid, idx);
+          mesh.position.copy(pos);
+          mesh.rotation.y = yaw;
+          mesh.userData = { ownerSide: 'opponent', ownerUid: opp.uid, slotIdx: idx, itemId };
+          scene.add(mesh);
+          tableItemMeshes.push(mesh);
+        });
+      });
+
+      syncOpponentNameplates();
+    }
+
+    function clearTransientVisuals() {
+      flyingProps.forEach(fp => scene && scene.remove(fp.mesh));
+      flyingProps = [];
+      tableItemMeshes.forEach(m => scene && scene.remove(m));
+      tableItemMeshes = [];
+    }
+
+    function lerpAngle(current, target, alpha) {
+      const diff = ((target - current + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      return current + diff * alpha;
+    }
+
+    function animate3DLoop(timeMs) {
+      requestAnimationFrame(animate3DLoop);
+      const t = timeMs * 0.001;
+
+      if (overheadLight) {
+        overheadLight.position.x = Math.sin(t * 0.85) * 0.32;
+        overheadLight.intensity = Math.random() < 0.012 ? 1.65 : 2.7 + Math.sin(t * 3) * 0.1;
+      }
+
+      const viewerUid = getMyPlayer() ? getMyPlayer().uid : 'player-self';
+      const viewerHeadWorld = getHeadWorldPos(viewerUid);
+
+      opponentRigs.forEach((rig) => {
+        const p = state.players.find(pl => pl.uid === rig.uid);
+        const isDead = p ? p.dead : false;
+        const defaultBodyYaw = Math.atan2(-rig.seatX, -rig.seatZ);
+
+        if (isDead) {
+          rig.group.position.y = THREE.MathUtils.lerp(rig.group.position.y, 1.35, 0.08);
+          rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0.85, 0.08);
+          rig.head.rotation.z = THREE.MathUtils.lerp(rig.head.rotation.z, 0.35, 0.08);
+        } else {
+          const phase = t * 1.9 + rig.phaseOffset;
+          rig.group.position.y = 2.25 + Math.sin(phase) * 0.055;
+          const twitch = Math.sin(t * 17 + rig.phaseOffset * 5) > 0.96 ? 0.12 : 0;
+          const baseTiltZ = rig.archetype === 'hollow' ? -0.14 : (rig.archetype === 'cyclops' ? 0.11 : 0.04);
+          rig.head.rotation.z = THREE.MathUtils.lerp(rig.head.rotation.z, baseTiltZ + twitch, 0.12);
+
+          if (currentAimTargetUid === rig.uid) {
+            const faceGunYaw = Math.atan2(shotgunTargetPos.x - rig.seatX, shotgunTargetPos.z - rig.seatZ);
+            rig.group.rotation.y = lerpAngle(rig.group.rotation.y, faceGunYaw, 0.25);
+            rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, 0, 0.25);
+            rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0.06, 0.2);
+          } else {
+            rig.group.rotation.y = lerpAngle(rig.group.rotation.y, defaultBodyYaw, 0.12);
+            const gazeWorld = currentAimTargetUid ? getHeadWorldPos(currentAimTargetUid) : viewerHeadWorld;
+            const worldYaw = Math.atan2(gazeWorld.x - rig.seatX, gazeWorld.z - rig.seatZ);
+            let relYaw = ((worldYaw - rig.group.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+            relYaw = THREE.MathUtils.clamp(relYaw, -0.65, 0.65);
+            const parallaxOffset = currentAimTargetUid ? 0 : pointerParallax.x * 0.14;
+
+            rig.head.rotation.y = THREE.MathUtils.lerp(rig.head.rotation.y, relYaw + parallaxOffset, 0.1);
+            rig.head.rotation.x = THREE.MathUtils.lerp(rig.head.rotation.x, 0.12 + pointerParallax.y * 0.08, 0.08);
+          }
+
+          rig.handL.position.y = -1.75 + Math.sin(phase * 1.15) * 0.04;
+          rig.handR.position.y = -1.75 + Math.cos(phase * 1.15) * 0.04;
+
+          if (Math.random() < 0.012 && bloodDrops.length < 12) {
+            const origin = rig.bleedPoints[Math.floor(Math.random() * rig.bleedPoints.length)];
+            const dropMesh = new THREE.Mesh(new THREE.SphereGeometry(0.014, 6, 6), rig.bloodMat);
+            dropMesh.scale.set(0.8, 1.4, 0.8);
+            const worldPos = origin.clone();
+            rig.head.localToWorld(worldPos);
+            dropMesh.position.copy(worldPos);
+            scene.add(dropMesh);
+            bloodDrops.push({ mesh: dropMesh, vy: 0.012 + Math.random() * 0.008 });
+          }
+        }
+      });
+
+      for (let i = bloodDrops.length - 1; i >= 0; i--) {
+        const bd = bloodDrops[i];
+        bd.vy += 0.0018;
+        bd.mesh.position.y -= bd.vy;
+        if (bd.mesh.position.y <= 0.03) {
+          scene.remove(bd.mesh);
+          bloodDrops.splice(i, 1);
+        }
+      }
+
+      if (shotgunGroup) {
+        shotgunGroup.position.lerp(shotgunTargetPos, 0.14);
+        shotgunGroup.rotation.x = THREE.MathUtils.lerp(shotgunGroup.rotation.x, shotgunTargetRot.x, 0.14);
+        shotgunGroup.rotation.y = THREE.MathUtils.lerp(shotgunGroup.rotation.y, shotgunTargetRot.y, 0.14);
+        shotgunGroup.rotation.z = THREE.MathUtils.lerp(shotgunGroup.rotation.z, shotgunTargetRot.z, 0.14);
+      }
+
+      for (let i = flyingProps.length - 1; i >= 0; i--) {
+        const fp = flyingProps[i];
+        fp.progress = Math.min(1, fp.progress + 0.055);
+        const p = fp.progress;
+        fp.mesh.position.lerpVectors(fp.start, fp.end, p);
+        fp.mesh.position.y += Math.sin(p * Math.PI) * 0.85;
+        fp.mesh.rotation.y += 0.15;
+        if (p >= 1) {
+          scene.remove(fp.mesh);
+          flyingProps.splice(i, 1);
+          sync3DTableItems();
+          renderHud();
+        }
+      }
+
+      if (camera) {
+        const parallaxScale = currentAimTargetUid ? 0.08 : 0.22;
+        const desiredPos = targetCamPos.clone();
+        desiredPos.x += pointerParallax.x * parallaxScale;
+        desiredPos.y += -pointerParallax.y * (parallaxScale * 0.65) + Math.sin(t * 1.3) * 0.02;
+        camera.position.lerp(desiredPos, 0.07);
+        currentCamLook.lerp(targetCamLook, 0.08);
+        camera.lookAt(currentCamLook);
+      }
+
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    /* -----------------------------------------------------------
+       4. ONLINE MULTIPLAYER ENGINE (PEERJS, 방 이름 + 비밀번호) + CHAT
+    ----------------------------------------------------------- */
+    const myUid = 'u_' + Math.random().toString(36).slice(2, 9);
+    const PEER_CONFIG = {
+      debug: 0,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' }
+        ]
+      }
+    };
+
+    let peerInstance = null;
+    let hostConnection = null;
+    let guestConnections = new Map();
+    let joinAttemptId = 0;
+
+    // 방 이름 → PeerJS ID (한글/특수문자 안전: 해시 후 base36)
+    function cyrb53(str, seed = 0) {
+      let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+      for (let i = 0, ch; i < str.length; i++) {
+        ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+    }
+    function roomNameToPeerId(name) {
+      const n = String(name).trim().toLowerCase();
+      return 'bs3d-' + cyrb53(n, 1).toString(36) + cyrb53(n, 7).toString(36);
+    }
+
+    function showOnlineFeedback(msg, isError = false) {
+      const box = document.getElementById('online-feedback-box');
+      box.textContent = msg;
+      box.className = isError
+        ? 'bg-red-950/80 border border-red-500 rounded-lg px-3 py-2 text-xs font-mono-crt text-red-200 text-center'
+        : 'bg-[#080a0c] border border-amber-500/60 rounded-lg px-3 py-2 text-xs font-mono-crt text-amber-300 text-center';
+    }
+
+    // 오류 메시지를 항상 보이는 온라인 탭에 표시
+    function showMenuOnlineError(msg) {
+      window.switchMenuMode('online', true);
+      showOnlineFeedback(msg, true);
+    }
+
+    function resetOnlineState() {
+      state.gameMode = 'ai';
+      state.onlineRole = null;
+      state.onlineStatus = 'idle';
+      state.roundTransition = false;
+    }
+
+    function cleanupNetwork(delayMs = 0) {
+      const conns = [...guestConnections.values()];
+      const hc = hostConnection;
+      const peer = peerInstance;
+      guestConnections = new Map();
+      hostConnection = null;
+      peerInstance = null;
+      joinAttemptId++;
+      const closeAll = () => {
+        conns.forEach(c => { try { c.close(); } catch (e) {} });
+        if (hc) { try { hc.close(); } catch (e) {} }
+        if (peer) { try { peer.destroy(); } catch (e) {} }
+      };
+      if (delayMs > 0) setTimeout(closeAll, delayMs); else closeAll();
+    }
+
+    function isOnlineHost() { return state.gameMode === 'online' && state.onlineRole === 'host'; }
+    function isOnlineGuest() { return state.gameMode === 'online' && state.onlineRole === 'guest'; }
+
+    function sendToAllGuests(packet) {
+      guestConnections.forEach((conn) => {
+        if (conn && conn.open) { try { conn.send(packet); } catch (e) {} }
+      });
+    }
+    function sendToSpecificGuest(targetUid, packet) {
+      const conn = guestConnections.get(targetUid);
+      if (conn && conn.open) { try { conn.send(packet); } catch (e) {} }
+    }
+    function sendToHost(packet) {
+      if (hostConnection && hostConnection.open) { try { hostConnection.send(packet); } catch (e) {} }
+    }
+
+    /* ---------- 실시간 채팅 ---------- */
+    let chatHistory = [];
+    let chatOpen = true;
+    let chatUnread = 0;
+
+    function showChatPanel(show) {
+      document.getElementById('chat-panel').classList.toggle('hidden', !show);
+    }
+    function clearChatUI() {
+      chatHistory = [];
+      chatUnread = 0;
+      document.getElementById('chat-log').innerHTML = '';
+      document.getElementById('chat-unread').classList.add('hidden');
+    }
+    window.toggleChat = function () {
+      chatOpen = !chatOpen;
+      document.getElementById('chat-body').classList.toggle('hidden', !chatOpen);
+      document.getElementById('chat-toggle-icon').textContent = chatOpen ? '▾' : '▴';
+      if (chatOpen) {
+        chatUnread = 0;
+        document.getElementById('chat-unread').classList.add('hidden');
+        const log = document.getElementById('chat-log');
+        log.scrollTop = log.scrollHeight;
+      }
+    };
+    function appendChatLine(m) {
+      const log = document.getElementById('chat-log');
+      const line = document.createElement('div');
+      if (m.system) {
+        line.className = 'text-amber-300/90';
+        line.textContent = '▶ ' + m.text;
+      } else {
+        const n = document.createElement('span');
+        n.className = (m.uid === myUid ? 'text-emerald-300' : 'text-amber-300') + ' font-bold';
+        n.textContent = m.name + ': ';
+        const t = document.createElement('span');
+        t.className = 'text-neutral-100';
+        t.textContent = m.text;
+        line.appendChild(n);
+        line.appendChild(t);
+      }
+      const nearBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+      log.appendChild(line);
+      while (log.children.length > 80) log.removeChild(log.firstChild);
+      if (nearBottom || m.uid === myUid) log.scrollTop = log.scrollHeight;
+
+      if (!chatOpen && m.uid !== myUid) {
+        chatUnread++;
+        const badge = document.getElementById('chat-unread');
+        badge.textContent = String(chatUnread);
+        badge.classList.remove('hidden');
+      }
+    }
+    function hostPostChat(uid, rawText) {
+      const who = state.players.find(p => p.uid === uid) || (state.spectators || []).find(s => s.uid === uid);
+      if (!who) return;
+      const text = String(rawText || '').trim().slice(0, 120);
+      if (!text) return;
+      const m = { type: 'CHAT_MSG', uid, name: who.name, text };
+      chatHistory.push(m);
+      if (chatHistory.length > 40) chatHistory.shift();
+      appendChatLine(m);
+      sendToAllGuests(m);
+    }
+    function hostSystemChat(text) {
+      const m = { type: 'CHAT_MSG', system: true, text };
+      chatHistory.push(m);
+      if (chatHistory.length > 40) chatHistory.shift();
+      appendChatLine(m);
+      sendToAllGuests(m);
+    }
+    window.sendChat = function () {
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim().slice(0, 120);
+      if (!text || state.gameMode !== 'online') return;
+      input.value = '';
+      if (isOnlineHost()) hostPostChat(myUid, text);
+      else if (isOnlineGuest()) sendToHost({ type: 'CHAT', uid: myUid, text });
+    };
+
+    /* ---------- 방 만들기 / 합류 ---------- */
+    function makeOnlinePlayer(id, uid, name) {
+      return {
+        id, uid, name, isAI: false,
+        hp: 3, maxHp: 3, items: [], skipped: false, dead: false, left: false, suddenDeath: false,
+        knownShell: null, phoneHints: {}
+      };
+    }
+
+    window.createPasswordRoom = function () {
+      sfx.init();
+      sfx.playClick(600);
+      const roomName = (document.getElementById('host-room-name-input').value || '').trim();
+      const pw = (document.getElementById('host-password-input').value || '').trim();
+      const nickname = (document.getElementById('nickname-input').value || 'PLAYER').trim().toUpperCase();
+
+      if (!roomName) {
+        showOnlineFeedback('⚠️ 방 이름을 입력해주세요!', true);
+        document.getElementById('host-room-name-input').focus();
+        return;
+      }
+      if (!pw) {
+        showOnlineFeedback('⚠️ 비밀번호를 입력해주세요!', true);
+        document.getElementById('host-password-input').focus();
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        showOnlineFeedback('⚠️ PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해주세요.', true);
+        return;
+      }
+
+      cleanupNetwork();
+      state.gameMode = 'online';
+      state.onlineRole = 'host';
+      state.onlineRoomName = roomName;
+      state.onlinePassword = pw;
+      state.onlineStatus = 'waiting';
+      state.roundTransition = false;
+      state.players = [makeOnlinePlayer(0, myUid, nickname)];
+      state.spectators = [];
+      clearChatUI();
+
+      showOnlineFeedback('🔑 방을 생성하고 온라인 서버에 연결 중...');
+
+      const peer = new Peer(roomNameToPeerId(roomName), PEER_CONFIG);
+      peerInstance = peer;
+
+      peer.on('open', () => {
+        if (peerInstance !== peer) return;
+        document.getElementById('online-feedback-box').classList.add('hidden');
+        openWaitingRoomUI();
+        hostSystemChat(`방 "${roomName}" 이(가) 생성되었습니다.`);
+      });
+
+      peer.on('connection', (conn) => {
+        conn.on('data', (packet) => {
+          if (peerInstance !== peer) return;
+          handlePacketAsHost(packet, conn);
+        });
+        conn.on('close', () => {
+          if (peerInstance !== peer) return;
+          if (conn.peerUid) handlePlayerDisconnectOnHost(conn.peerUid);
+        });
+      });
+
+      peer.on('disconnected', () => {
+        if (peerInstance === peer) { try { peer.reconnect(); } catch (e) {} }
+      });
+
+      peer.on('error', (err) => {
+        if (peerInstance !== peer) return;
+        if (err && err.type === 'unavailable-id') {
+          cleanupNetwork();
+          resetOnlineState();
+          state.players = [];
+          showMenuOnlineError('⚠️ 같은 이름의 방이 이미 있습니다! 다른 방 이름을 쓰거나 [방 합류]로 입장하세요.');
+        } else if (state.onlineStatus === 'waiting' && document.getElementById('waiting-room-modal').classList.contains('hidden')) {
+          cleanupNetwork();
+          resetOnlineState();
+          state.players = [];
+          showMenuOnlineError(`⚠️ 서버 연결 오류 (${(err && err.type) || 'network'}): 잠시 후 다시 시도해주세요.`);
+        }
+      });
+    };
+
+    window.joinPasswordRoom = function () {
+      sfx.init();
+      sfx.playClick(600);
+      const roomName = (document.getElementById('join-room-name-input').value || '').trim();
+      const pw = (document.getElementById('join-password-input').value || '').trim();
+      const nickname = (document.getElementById('nickname-input').value || 'GUEST').trim().toUpperCase();
+
+      if (!roomName) {
+        showOnlineFeedback('⚠️ 합류할 방 이름을 입력해주세요!', true);
+        document.getElementById('join-room-name-input').focus();
+        return;
+      }
+      if (!pw) {
+        showOnlineFeedback('⚠️ 비밀번호를 입력해주세요!', true);
+        document.getElementById('join-password-input').focus();
+        return;
+      }
+      if (typeof Peer === 'undefined') {
+        showOnlineFeedback('⚠️ PeerJS 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해주세요.', true);
+        return;
+      }
+
+      cleanupNetwork();
+      state.gameMode = 'online';
+      state.onlineRole = 'guest';
+      state.onlineRoomName = roomName;
+      state.onlinePassword = pw;
+      state.onlineStatus = 'waiting';
+      state.players = [];
+      state.spectators = [];
+      clearChatUI();
+
+      showOnlineFeedback('🔍 방을 찾는 중...');
+
+      const myAttempt = ++joinAttemptId;
+      let joined = false;
+
+      const failJoin = (msg) => {
+        if (joinAttemptId !== myAttempt || joined) return;
+        cleanupNetwork();
+        resetOnlineState();
+        showMenuOnlineError(msg);
+      };
+
+      const peer = new Peer(undefined, PEER_CONFIG);
+      peerInstance = peer;
+
+      peer.on('open', () => {
+        if (peerInstance !== peer) return;
+        const conn = peer.connect(roomNameToPeerId(roomName), { reliable: true });
+        hostConnection = conn;
+
+        conn.on('open', () => {
+          conn.send({ type: 'JOIN_REQ', uid: myUid, name: nickname, password: pw });
+        });
+
+        conn.on('data', (packet) => {
+          if (hostConnection !== conn) return;
+          if (!joined) {
+            joined = true;
+            document.getElementById('online-feedback-box').classList.add('hidden');
+          }
+          handlePacketAsGuest(packet);
+        });
+
+        conn.on('close', () => {
+          if (hostConnection === conn && state.gameMode === 'online') {
+            exitToMenu();
+            showMenuOnlineError('🚪 방장과의 연결이 종료되어 메뉴로 돌아왔습니다.');
+          }
+        });
+      });
+
+      peer.on('error', (err) => {
+        if (peerInstance !== peer) return;
+        if (err && err.type === 'peer-unavailable') {
+          failJoin('⚠️ 해당 이름의 방을 찾을 수 없습니다. 방 이름을 다시 확인해주세요.');
+        } else if (!joined) {
+          failJoin(`⚠️ 연결할 수 없습니다 (${(err && err.type) || 'network'}).`);
+        }
+      });
+
+      setTimeout(() => failJoin('⚠️ 방 응답이 없습니다. 방 이름과 네트워크를 확인해주세요.'), 10000);
+    };
+
+    function broadcastRoomSnapshot(extraTicker = null) {
+      if (!isOnlineHost()) return;
+      const snapshot = {
+        type: 'ROOM_STATE',
+        status: state.onlineStatus,
+        round: state.round,
+        players: state.players,
+        spectators: state.spectators || [],
+        currentTurnIdx: state.currentTurnIdx,
+        turnDirection: state.turnDirection,
+        shellsCount: state.shells.length,
+        sawedOff: state.sawedOff,
+        isProcessing: state.isProcessing,
+        roomName: state.onlineRoomName,
+        ticker: extraTicker || document.getElementById('hud-ticker').textContent,
+        winnerTitle: state.winnerTitle || null,
+        winnerDesc: state.winnerDesc || null
+      };
+      sendToAllGuests(snapshot);
+    }
+
+    async function handlePacketAsHost(packet, conn) {
+      if (!packet || !isOnlineHost()) return;
+
+      // 다른 사람 UID 사칭 방지
+      if (packet.type !== 'JOIN_REQ' && conn && conn.peerUid !== packet.uid) return;
+
+      switch (packet.type) {
+        case 'JOIN_REQ': {
+          if (packet.password !== state.onlinePassword) {
+            if (conn) {
+              conn.send({ type: 'JOIN_REJECTED', reason: '비밀번호가 일치하지 않습니다.' });
+              setTimeout(() => { try { conn.close(); } catch (e) {} }, 300);
+            }
+            return;
+          }
+          if (conn) {
+            conn.peerUid = packet.uid;
+            guestConnections.set(packet.uid, conn);
+          }
+
+          const cleanName = String(packet.name || '').slice(0, 12);
+          const exists = state.players.some(p => p.uid === packet.uid) ||
+                         (state.spectators || []).some(s => s.uid === packet.uid);
+          let joinedAsSpectator = false;
+          if (!exists) {
+            if (state.onlineStatus === 'waiting' && state.players.length < 4) {
+              state.players.push(makeOnlinePlayer(state.players.length, packet.uid, cleanName || `PLAYER ${state.players.length + 1}`));
+            } else {
+              state.spectators = [...(state.spectators || []), { uid: packet.uid, name: cleanName || 'SPECTATOR' }];
+              joinedAsSpectator = true;
+            }
+          }
+
+          sendToSpecificGuest(packet.uid, { type: 'CHAT_HISTORY', log: chatHistory });
+          hostSystemChat(`${cleanName || '플레이어'}님이 ${joinedAsSpectator ? '관전자로 ' : ''}입장했습니다.`);
+
+          if (state.onlineStatus === 'waiting') {
+            renderWaitingRoom();
+          } else {
+            renderHud();
+          }
+          broadcastRoomSnapshot(`${cleanName}님이 입장했습니다!`);
+          break;
+        }
+
+        case 'LEAVE_ROOM': {
+          handlePlayerDisconnectOnHost(packet.uid);
+          break;
+        }
+
+        case 'CHAT': {
+          hostPostChat(packet.uid, packet.text);
+          break;
+        }
+
+        case 'AIM_PREVIEW': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || !curr || curr.uid !== packet.uid) return;
+          if (!state.players.some(p => p.uid === packet.targetUid && !p.dead)) return;
+          aimCameraAtTarget(packet.uid, packet.targetUid);
+          sendToAllGuests({ type: 'ANIM_AIM', shooterUid: packet.uid, targetUid: packet.targetUid });
+          break;
+        }
+
+        case 'AIM_CLEAR': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || !curr || curr.uid !== packet.uid) return;
+          resetShotgun3DPose();
+          setCameraAngle('tableDefault');
+          sendToAllGuests({ type: 'ANIM_AIM_CLEAR' });
+          break;
+        }
+
+        case 'ACTION_USE_ITEM': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || state.isProcessing || !curr || curr.uid !== packet.uid ||
+              curr.items[packet.slotIdx] !== packet.itemId || packet.itemId === 'adrenaline') {
+            broadcastRoomSnapshot();
+            return;
+          }
+          await executeItemUsage(curr, packet.slotIdx, packet.itemId, false);
+          break;
+        }
+
+        case 'ACTION_STEAL_ITEM': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || state.isProcessing || !curr || curr.uid !== packet.uid) {
+            broadcastRoomSnapshot();
+            return;
+          }
+          await performStealItem(curr, packet.victimUid, packet.itemIdx);
+          break;
+        }
+
+        case 'ACTION_JAMMER': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || state.isProcessing || !curr || curr.uid !== packet.uid) {
+            broadcastRoomSnapshot();
+            return;
+          }
+          performJammer(curr, packet.targetUid);
+          break;
+        }
+
+        case 'ACTION_FIRE': {
+          const curr = getCurrentPlayer();
+          if (state.onlineStatus !== 'playing' || state.isProcessing || !curr || curr.uid !== packet.uid) {
+            broadcastRoomSnapshot();
+            return;
+          }
+          await performFireAtTarget(curr, packet.targetUid);
+          break;
+        }
+      }
+    }
+
+    function handlePlayerDisconnectOnHost(uid) {
+      if (!isOnlineHost()) return;
+      guestConnections.delete(uid);
+      const leavingPlayer = state.players.find(p => p.uid === uid);
+      const leavingSpec = (state.spectators || []).find(s => s.uid === uid);
+      state.spectators = (state.spectators || []).filter(s => s.uid !== uid);
+
+      if (leavingSpec && !leavingPlayer) {
+        hostSystemChat(`${leavingSpec.name}님(관전)이 나갔습니다.`);
+        return;
+      }
+      if (!leavingPlayer) return;
+
+      if (state.onlineStatus === 'waiting') {
+        state.players = state.players.filter(p => p.uid !== uid);
+        state.players.forEach((p, i) => { p.id = i; });
+        hostSystemChat(`${leavingPlayer.name}님이 나갔습니다.`);
+        renderWaitingRoom();
+        broadcastRoomSnapshot();
+      } else if (state.onlineStatus === 'playing') {
+        leavingPlayer.dead = true;
+        leavingPlayer.left = true;
+        leavingPlayer.hp = 0;
+        const msg = `🚪 ${leavingPlayer.name}님이 방을 나갔습니다.`;
+        showTicker(msg);
+        hostSystemChat(`${leavingPlayer.name}님이 나갔습니다.`);
+        sync3DTableItems();
+        renderHud();
+
+        if (checkOnlineMatchEnd()) return;
+
+        const curr = getCurrentPlayer();
+        if (curr && curr.uid === uid && !state.isProcessing) {
+          advanceTurnUnified();
+        } else {
+          broadcastRoomSnapshot(msg);
+        }
+      }
+    }
+
+    function handlePacketAsGuest(packet) {
+      if (!packet || !isOnlineGuest()) return;
+
+      switch (packet.type) {
+        case 'JOIN_REJECTED': {
+          cleanupNetwork();
+          resetOnlineState();
+          state.players = [];
+          showMenuOnlineError(`⚠️ ${packet.reason || '입장이 거부되었습니다.'}`);
+          break;
+        }
+
+        case 'ROOM_CLOSED': {
+          exitToMenu();
+          showMenuOnlineError('🚪 방장이 방을 나가 방이 종료되었습니다.');
+          break;
+        }
+
+        case 'CHAT_MSG': {
+          appendChatLine(packet);
+          break;
+        }
+
+        case 'CHAT_HISTORY': {
+          document.getElementById('chat-log').innerHTML = '';
+          (packet.log || []).forEach(m => appendChatLine(m));
+          break;
+        }
+
+        case 'PRIVATE_INTEL': {
+          if (packet.targetUid === myUid) showIntelModal(packet.icon, packet.title, packet.bodyHtml);
+          break;
+        }
+
+        case 'CRT_LOAD': {
+          setCameraAngle('crtMonitor');
+          updateCrtScreenTexture(`ROUND ${packet.round} LOAD`, packet.liveCount, packet.blankCount);
+          sfx.playPump();
+          showTicker(`장전 완료: 실탄 ${packet.liveCount}발 / 공포탄 ${packet.blankCount}발`);
+          setTimeout(() => {
+            sfx.playCrateLatch();
+            setCameraAngle('crateInspect');
+            setTimeout(() => setCameraAngle('tableDefault'), 1200);
+          }, 1600);
+          break;
+        }
+
+        case 'ANIM_AIM': {
+          aimCameraAtTarget(packet.shooterUid, packet.targetUid);
+          if (packet.ticker) showTicker(packet.ticker);
+          break;
+        }
+
+        case 'ANIM_AIM_CLEAR': {
+          if (!state.shotgunPickedUp) {
+            resetShotgun3DPose();
+            setCameraAngle('tableDefault');
+          }
+          break;
+        }
+
+        case 'ANIM_SHOT_RESULT': {
+          if (packet.shell === 'live') {
+            sfx.playBlast();
+            triggerFlash('rgba(255, 25, 25, 0.6)');
+            document.body.classList.add('shake-now');
+            shotgunTargetPos.y += 0.14;
+          } else {
+            sfx.playClick(840);
+            triggerFlash('rgba(41, 151, 255, 0.24)');
+          }
+          if (packet.ticker) showTicker(packet.ticker);
+          setTimeout(() => {
+            document.body.classList.remove('shake-now');
+            resetShotgun3DPose();
+            setCameraAngle('tableDefault');
+          }, 1050);
+          break;
+        }
+
+        case 'ROOM_STATE': {
+          state.onlineStatus = packet.status;
+          state.round = packet.round || 1;
+          state.players = packet.players || [];
+          state.spectators = packet.spectators || [];
+          state.currentTurnIdx = packet.currentTurnIdx || 0;
+          state.turnDirection = packet.turnDirection || 1;
+          state.sawedOff = !!packet.sawedOff;
+          state.isProcessing = !!packet.isProcessing;
+          if (packet.roomName) state.onlineRoomName = packet.roomName;
+          state.shells = Array(packet.shellsCount || 0).fill('unknown');
+
+          showChatPanel(true);
+
+          if (packet.status === 'waiting') {
+            openWaitingRoomUI();
+            renderWaitingRoom();
+          } else {
+            document.getElementById('menu-screen').classList.add('hidden');
+            document.getElementById('waiting-room-modal').classList.add('hidden');
+            document.getElementById('hud-layer').classList.remove('hidden');
+
+            const isSpec = !state.players.some(p => p.uid === myUid);
+            document.getElementById('spectator-badge').classList.toggle('hidden', !isSpec);
+            document.getElementById('hud-dir-badge').classList.remove('hidden');
+            document.getElementById('hud-dir-badge').textContent = state.turnDirection === 1 ? '↻ 시계방향' : '↺ 반시계방향';
+            document.getElementById('hud-round-badge').textContent =
+              state.round === 3 ? 'ROUND 3/3 [SUDDEN DEATH]' : `ROUND ${state.round}/3`;
+
+            // 참가자 구성이 바뀌었거나 아직 상대 모델이 맞지 않으면 인원수에 맞게 재배치
+            if (!rigsMatchState()) rebuildTableParticipants();
+
+            if (packet.ticker) showTicker(packet.ticker);
+            sync3DTableItems();
+            renderHud();
+
+            if (packet.status === 'finished' && packet.winnerTitle) {
+              showGameOver(packet.winnerTitle, packet.winnerDesc || '온라인 매치가 종료되었습니다.');
+            }
+          }
+          break;
+        }
+      }
+    }
+
+    function openWaitingRoomUI() {
+      document.getElementById('menu-screen').classList.add('hidden');
+      document.getElementById('hud-layer').classList.add('hidden');
+      document.getElementById('waiting-room-modal').classList.remove('hidden');
+      document.getElementById('wait-room-name-display').textContent = state.onlineRoomName || '-';
+      document.getElementById('wait-room-pw-display').textContent = state.onlinePassword;
+      showChatPanel(true);
+      renderWaitingRoom();
+    }
+
+    function renderWaitingRoom() {
+      document.getElementById('wait-player-count').textContent = state.players.length;
+      document.getElementById('wait-players-list').innerHTML = state.players.map((p, idx) => `
+        <div class="bg-[#080a0c] border border-[#242a32] rounded-lg px-3 py-2 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="font-mono-crt text-xs text-amber-400">P${idx + 1}</span>
+            <span class="font-bold text-xs sm:text-sm text-white">${escapeHtml(p.name)}</span>
+            ${idx === 0 ? '<span class="px-1.5 py-0.2 text-[10px] font-mono-crt bg-amber-500/20 border border-amber-500 text-amber-300 rounded">방장</span>' : ''}
+            ${p.uid === myUid ? '<span class="px-1.5 py-0.2 text-[10px] font-mono-crt bg-emerald-500/20 border border-emerald-500 text-emerald-300 rounded">나</span>' : ''}
+          </div>
+          <span class="text-[11px] font-mono-crt text-emerald-400">● READY</span>
+        </div>
+      `).join('');
+
+      if (isOnlineHost()) {
+        document.getElementById('wait-host-controls').classList.remove('hidden');
+        document.getElementById('wait-guest-banner').classList.add('hidden');
+        const btn = document.getElementById('wait-start-btn');
+        const cnt = state.players.length;
+        btn.disabled = cnt < 2;
+        btn.textContent = cnt >= 2 ? `게임 시작 (${cnt}명 참가 중) ▶` : `2명 이상 입장 시 게임 시작 가능 (${cnt}/4명)`;
+      } else {
+        document.getElementById('wait-host-controls').classList.add('hidden');
+        document.getElementById('wait-guest-banner').classList.remove('hidden');
+      }
+    }
+
+    window.hostStartOnlineGame = function () {
+      if (!isOnlineHost() || state.players.length < 2) return;
+      sfx.playPump();
+
+      state.sessionId++;
+      state.onlineStatus = 'playing';
+      state.round = 1;
+      state.maxRounds = 3;
+      state.turnDirection = 1;
+      state.roundTransition = false;
+      state.winnerTitle = null;
+      state.winnerDesc = null;
+
+      document.getElementById('waiting-room-modal').classList.add('hidden');
+      document.getElementById('hud-layer').classList.remove('hidden');
+      document.getElementById('spectator-badge').classList.add('hidden');
+      document.getElementById('hud-dir-badge').classList.remove('hidden');
+
+      hostSystemChat('게임이 시작되었습니다!');
+      rebuildTableParticipants();
+      setupMatchRound(1);
+    };
+
+    window.leaveOnlineRoom = function () {
+      sfx.playClick(460);
+      if (isOnlineHost()) {
+        sendToAllGuests({ type: 'ROOM_CLOSED' });
+      } else if (isOnlineGuest()) {
+        sendToHost({ type: 'LEAVE_ROOM', uid: myUid });
+      }
+      cleanupNetwork(350); // 메시지가 전달된 뒤 연결 종료
+      state.sessionId++;
+      resetOnlineState();
+      state.players = [];
+      state.spectators = [];
+      state.shells = [];
+
+      clearChatUI();
+      showChatPanel(false);
+      clearTransientVisuals();
+
+      document.getElementById('waiting-room-modal').classList.add('hidden');
+      document.getElementById('hud-layer').classList.add('hidden');
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('menu-screen').classList.remove('hidden');
+      rebuildTableParticipants();
+      sync3DTableItems();
+      setCameraAngle('tableDefault');
+    };
+
+    /* -----------------------------------------------------------
+       5. GAME STATE & MENU
+    ----------------------------------------------------------- */
+    const state = {
+      gameMode: 'ai',
+      onlineRole: null,
+      onlineRoomName: '',
+      onlinePassword: '',
+      onlineStatus: 'idle',
+      dealerCount: 1,
+      round: 1,
+      maxRounds: 3,
+      players: [],
+      spectators: [],
+      currentTurnIdx: 0,
+      turnDirection: 1,
+      shells: [],
+      sawedOff: false,
+      shotgunPickedUp: false,
+      selectedItemIdx: null,
+      stealingMode: false,
+      jammerTargetingMode: false,
+      isProcessing: false,
+      roundTransition: false,
+      sessionId: 0,
+      healedUid: null,
+      winnerTitle: null,
+      winnerDesc: null
+    };
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function generateShells(minTotal, maxTotal) {
+      const total = Math.floor(Math.random() * (maxTotal - minTotal + 1)) + minTotal;
+      const liveCount = Math.max(1, Math.min(total - 1, Math.round(total * (0.4 + Math.random() * 0.22))));
+      const blankCount = total - liveCount;
+      const arr = [...Array(liveCount).fill('live'), ...Array(blankCount).fill('blank')];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return { shells: arr, liveCount, blankCount };
+    }
+
+    window.switchMenuMode = function (mode, quiet = false) {
+      if (!quiet) sfx.playClick(600);
+      const isAi = mode === 'ai';
+      document.getElementById('panel-ai-mode').classList.toggle('hidden', !isAi);
+      document.getElementById('panel-online-mode').classList.toggle('hidden', isAi);
+      if (!quiet) document.getElementById('online-feedback-box').classList.add('hidden');
+
+      document.getElementById('mode-tab-ai').className = isAi
+        ? 'py-2.5 rounded-lg bg-red-600 text-white font-bold border-2 border-red-400 shadow-lg transition-all'
+        : 'py-2.5 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] transition-all';
+
+      document.getElementById('mode-tab-online').className = !isAi
+        ? 'py-2.5 rounded-lg bg-amber-500 text-black font-bold border-2 border-amber-300 shadow-lg transition-all'
+        : 'py-2.5 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] transition-all';
+    };
+
+    window.selectDealerCount = function (count) {
+      sfx.playClick(600);
+      state.dealerCount = count;
+
+      [1, 2, 3].forEach(n => {
+        const btn = document.getElementById(`dealer-btn-${n}`);
+        btn.className = n === count
+          ? 'py-2.5 px-2 rounded-lg bg-red-600 text-white font-bold border-2 border-red-400 shadow-lg flex flex-col items-center transition-all'
+          : 'py-2.5 px-2 rounded-lg bg-[#15191e] text-neutral-300 hover:text-white border border-[#2e353f] flex flex-col items-center transition-all';
+      });
+
+      const isMulti = count >= 2;
+      document.getElementById('special-item-pill').classList.toggle('hidden', !isMulti);
+      document.getElementById('dealer-mode-tag').textContent = isMulti
+        ? `${count + 1}인 난전 · 특수 아이템 적용`
+        : '기본 1:1 데스매치';
+      const formationText = count === 2
+        ? '정삼각형 대형으로 배치된 딜러 2명과 무차별 난전!'
+        : (count === 3
+          ? '정사각형 대형으로 배치된 딜러 3명과 무차별 난전!'
+          : '피눈물과 기괴한 미소를 지닌 딜러와의 1:1 정면 승부!');
+      document.getElementById('dealer-variety-desc').textContent = isMulti
+        ? `${formationText} 딜러끼리도 무작위로 공격하며 [재머]와 [리모컨]이 등장합니다!`
+        : formationText;
+
+      if (scene && state.players.length === 0) {
+        rebuildTableParticipants();
+        setCameraAngle('tableDefault');
+      }
+    };
+
+    window.startSingleplayer = function () {
+      sfx.init();
+      sfx.playPump();
+      cleanupNetwork();
+      state.sessionId++;
+      resetOnlineState();
+      state.spectators = [];
+      state.winnerTitle = null;
+      state.winnerDesc = null;
+      clearChatUI();
+      showChatPanel(false);
+
+      const name = (document.getElementById('nickname-input').value || 'PLAYER').trim().toUpperCase();
+      const count = state.dealerCount;
+
+      state.round = 1;
+      state.maxRounds = 3;
+      state.turnDirection = 1;
+
+      const mk = (id, uid, nm, isAI) => ({
+        id, uid, name: nm, isAI,
+        hp: 3, maxHp: 3, items: [], skipped: false, dead: false, left: false, suddenDeath: false,
+        knownShell: null, phoneHints: {}
+      });
+
+      const players = [mk(0, myUid, name, false)];
+      if (count === 1) {
+        players.push(mk(1, 'dealer-1', 'DEALER', true));
+      } else {
+        const roman = ['I', 'II', 'III'];
+        for (let i = 0; i < count; i++) players.push(mk(i + 1, `dealer-${i + 1}`, `DEALER ${roman[i]}`, true));
+      }
+
+      state.players = players;
+      rebuildTableParticipants();
+
+      document.getElementById('gameover-modal').classList.add('hidden');
+      document.getElementById('menu-screen').classList.add('hidden');
+      document.getElementById('hud-layer').classList.remove('hidden');
+      document.getElementById('spectator-badge').classList.add('hidden');
+      document.getElementById('hud-dir-badge').classList.toggle('hidden', count < 2);
+      document.getElementById('hud-dir-badge').textContent = '↻ 시계방향';
+
+      setupMatchRound(1);
+    };
+
+    function setupMatchRound(roundNum) {
+      state.round = roundNum;
+      state.roundTransition = false;
+      const maxHp = getRoundMaxHp(roundNum);
+
+      state.players.forEach(p => {
+        p.hp = maxHp;
+        p.maxHp = maxHp;
+        p.items = [];
+        p.skipped = false;
+        p.dead = !!p.left; // 중간에 나간 플레이어는 부활하지 않음
+        p.suddenDeath = false;
+        p.knownShell = null;
+        p.phoneHints = {};
+      });
+
+      let firstIdx = state.players.findIndex(p => !p.dead);
+      state.currentTurnIdx = firstIdx === -1 ? 0 : firstIdx;
+      state.turnDirection = 1;
+      state.sawedOff = false;
+      state.shotgunPickedUp = false;
+      state.selectedItemIdx = null;
+      state.stealingMode = false;
+      state.jammerTargetingMode = false;
+      resetShotgun3DPose();
+
+      document.getElementById('hud-round-badge').textContent =
+        roundNum === 3 ? 'ROUND 3/3 [SUDDEN DEATH]' : `ROUND ${roundNum}/3`;
+      document.getElementById('hud-dir-badge').textContent = '↻ 시계방향';
+
+      startLoadSequence();
+    }
+
+    function startLoadSequence() {
+      const sid = state.sessionId;
+      state.isProcessing = true;
+      state.sawedOff = false;
+      state.shotgunPickedUp = false;
+      state.stealingMode = false;
+      state.jammerTargetingMode = false;
+      state.players.forEach(p => {
+        p.knownShell = null;
+        p.phoneHints = {};
+      });
+      document.getElementById('shotgun-action-panel').classList.add('hidden');
+      resetShotgun3DPose();
+      sync3DTableItems();
+      renderHud();
+
+      const itemQuota = getRoundItemQuota(state.round);
+      const totalP = getTotalParticipantCount();
+      const minS = totalP >= 3 ? 4 : 3;
+      const maxS = totalP >= 3 ? 8 : 6;
+      const { shells, liveCount, blankCount } = generateShells(minS, maxS);
+      state.shells = shells;
+
+      setCameraAngle('crtMonitor');
+      updateCrtScreenTexture(`ROUND ${state.round} LOAD`, liveCount, blankCount);
+      sfx.playPump();
+      const loadMsg = `장전 완료: 실탄 ${liveCount}발 / 공포탄 ${blankCount}발`;
+      showTicker(loadMsg);
+      renderHud();
+
+      if (isOnlineHost()) {
+        sendToAllGuests({ type: 'CRT_LOAD', round: state.round, liveCount, blankCount });
+        broadcastRoomSnapshot(loadMsg);
+      }
+
+      setTimeout(() => {
+        if (sid !== state.sessionId) return;
+        runAutoCrateDistribution(itemQuota, () => {
+          if (sid !== state.sessionId) return;
+          finishLoadAndStartTurn();
+        });
+      }, 1750);
+    }
+
+    function runAutoCrateDistribution(countPerPlayer, onComplete) {
+      const sid = state.sessionId;
+      setCameraAngle('crateInspect');
+      sfx.playCrateLatch();
+      showTicker(`📦 보급 상자 개방! 라운드 ${state.round} 아이템 ${countPerPlayer}개씩 지급!`);
+
+      const pSeatZ = getPlayerSeatZ();
+      playerCrateGroup.position.set(-2.35, 0.11, pSeatZ - 2.1);
+      playerCrateGroup.visible = true;
+      playerCrateLid.rotation.x = -1.75;
+
+      dealerCrateGroup.position.set(2.35, 0.11, -1.25);
+      dealerCrateGroup.visible = true;
+      dealerCrateLid.rotation.x = -1.75;
+
+      const pool = getActiveItemPool();
+      const me = getMyPlayer();
+      const alivePlayers = state.players.filter(p => !p.dead);
+      let step = 0;
+
+      const interval = setInterval(() => {
+        if (sid !== state.sessionId) { clearInterval(interval); return; }
+        if (step >= countPerPlayer) {
+          clearInterval(interval);
+          setTimeout(() => {
+            if (sid !== state.sessionId) return;
+            playerCrateGroup.visible = false;
+            dealerCrateGroup.visible = false;
+            sync3DTableItems();
+            renderHud();
+            if (onComplete) onComplete();
+          }, 500);
+          return;
+        }
+
+        alivePlayers.forEach((pl) => {
+          if (pl.items.length < 8) {
+            const itemId = pool[Math.floor(Math.random() * pool.length)];
+            const slotIdx = pl.items.length;
+            pl.items.push(itemId);
+            if (me && pl.uid === me.uid) sfx.playItemUse(true);
+
+            const prop = create3DItemProp(itemId);
+            scene.add(prop);
+            const isLocal = me && pl.uid === me.uid;
+            flyingProps.push({
+              mesh: prop,
+              start: isLocal
+                ? new THREE.Vector3(-2.35, 0.35, pSeatZ - 2.1)
+                : new THREE.Vector3(2.35, 0.35, -1.25),
+              end: getSeatSlotTransform(pl.uid, slotIdx).pos,
+              progress: 0
+            });
+          }
+        });
+
+        if (isOnlineHost()) broadcastRoomSnapshot();
+        step++;
+      }, 360);
+    }
+
+    function finishLoadAndStartTurn() {
+      setCameraAngle('tableDefault');
+      state.isProcessing = false;
+      sync3DTableItems();
+      renderHud();
+
+      const curr = getCurrentPlayer();
+      if (!curr) return;
+      if (curr.dead) { advanceTurnUnified(); return; }
+
+      const turnMsg = `${curr.name}의 턴입니다.`;
+      showTicker(turnMsg);
+      if (isOnlineHost()) broadcastRoomSnapshot(turnMsg);
+
+      if (curr.isAI) {
+        const sid = state.sessionId;
+        setTimeout(() => { if (sid === state.sessionId) runDealerTurn(); }, 850);
+      }
+    }
+
+    /* -----------------------------------------------------------
+       6. ITEM POPOVER & OPPONENT ITEM INSPECTION
+    ----------------------------------------------------------- */
+    function isLocalPlayerSeated() {
+      return state.gameMode !== 'online' || state.players.some(p => p.uid === myUid);
+    }
+
+    function positionItemPopover(anchorEl, clientX, clientY) {
+      const popover = document.getElementById('item-popover');
+      popover.classList.remove('hidden');
+      const rect = anchorEl ? anchorEl.getBoundingClientRect() : {
+        left: clientX || window.innerWidth / 2,
+        bottom: clientY || window.innerHeight / 2,
+        top: clientY || window.innerHeight / 2,
+        width: 36
+      };
+
+      const popW = 224;
+      const popH = popover.offsetHeight || 112;
+      const margin = 10;
+
+      let left = rect.left + rect.width / 2 - popW / 2;
+      left = Math.max(margin, Math.min(window.innerWidth - popW - margin, left));
+
+      let top = rect.bottom + 8;
+      if (top + popH > window.innerHeight - margin) top = rect.top - popH - 8;
+      top = Math.max(margin, Math.min(window.innerHeight - popH - margin, top));
+
+      popover.style.left = `${left}px`;
+      popover.style.top = `${top}px`;
+    }
+
+    window.onHudItemClick = function (slotIdx, clientX = null, clientY = null) {
+      const me = getMyPlayer();
+      const curr = getCurrentPlayer();
+      if (!me || !curr || me.uid !== curr.uid || state.isProcessing || !isLocalPlayerSeated()) return;
+
+      const itemId = me.items[slotIdx];
+      if (!itemId) return;
+
+      sfx.playClick(680);
+
+      if (state.selectedItemIdx === slotIdx) {
+        window.cancelSelectedItem();
+        return;
+      }
+
+      if (state.shotgunPickedUp) broadcastAimClear();
+      inspectedOpponentKey = null;
+      state.selectedItemIdx = slotIdx;
+      state.shotgunPickedUp = false;
+      state.stealingMode = false;
+      state.jammerTargetingMode = false;
+      resetShotgun3DPose();
+      document.getElementById('shotgun-action-panel').classList.add('hidden');
+
+      const def = ITEM_DEFS[itemId];
+      document.getElementById('pop-name').textContent = def.name;
+      document.getElementById('pop-tag').textContent = def.tag;
+      document.getElementById('pop-desc').textContent = def.desc;
+      document.getElementById('pop-actions').innerHTML = `
+        <button onclick="confirmSelectedItem()" class="flex-1 py-1 bg-emerald-500 hover:bg-emerald-400 text-black font-bold rounded text-[11px] font-mono-crt">선택</button>
+        <button onclick="cancelSelectedItem()" class="flex-1 py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-300 rounded text-[11px] font-mono-crt border border-neutral-600">취소</button>
+      `;
+
+      const slotEl = document.getElementById(`self-slot-${slotIdx}`);
+      positionItemPopover(slotEl, clientX, clientY);
+      renderHud();
+    };
+
+    window.onOpponentItemClick = function (ev, victimUid, itemIdx) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (state.stealingMode) {
+        window.stealOpponentItem(victimUid, itemIdx);
+        return;
+      }
+      const victim = state.players.find(p => p.uid === victimUid);
+      if (!victim) return;
+      const itemId = victim.items[itemIdx];
+      if (!itemId) return;
+
+      sfx.playClick(620);
+      const key = `${victimUid}:${itemIdx}`;
+      if (inspectedOpponentKey === key) {
+        window.cancelSelectedItem();
+        return;
+      }
+
+      state.selectedItemIdx = null;
+      inspectedOpponentKey = key;
+
+      const def = ITEM_DEFS[itemId];
+      document.getElementById('pop-name').textContent = def.name;
+      document.getElementById('pop-tag').textContent = `${victim.name} 보유`;
+      document.getElementById('pop-desc').textContent = def.desc;
+      document.getElementById('pop-actions').innerHTML = `
+        <button onclick="cancelSelectedItem()" class="w-full py-1 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 rounded text-[11px] font-mono-crt border border-neutral-500">닫기</button>
+      `;
+
+      const anchorEl = document.getElementById(`opp-slot-${victimUid}-${itemIdx}`);
+      positionItemPopover(anchorEl, ev ? ev.clientX : null, ev ? ev.clientY : null);
+      renderHud();
+    };
+
+    window.cancelSelectedItem = function () {
+      sfx.playClick(460);
+      state.selectedItemIdx = null;
+      inspectedOpponentKey = null;
+      state.stealingMode = false;
+      state.jammerTargetingMode = false;
+      document.getElementById('item-popover').classList.add('hidden');
+      renderHud();
+    };
+
+    window.confirmSelectedItem = async function () {
+      if (state.selectedItemIdx === null) return;
+      const slotIdx = state.selectedItemIdx;
+      const me = getMyPlayer();
+      const itemId = me.items[slotIdx];
+
+      document.getElementById('item-popover').classList.add('hidden');
+      state.selectedItemIdx = null;
+      if (!itemId) return;
+
+      if (itemId === 'adrenaline') {
+        const hasStealable = state.players.some(
+          p => p.uid !== me.uid && !p.dead && p.items.some(it => it !== 'adrenaline')
+        );
+        if (!hasStealable) {
+          sfx.playItemUse(false);
+          showTicker(`💉 훔칠 수 있는 상대 아이템이 없습니다!`);
+          return;
+        }
+        sfx.playItemUse(true);
+        state.stealingMode = true;
+        showTicker(`💉 아드레날린! 상단 상대방 카드에서 훔칠 아이템을 클릭하세요.`);
+        renderHud();
+        return;
+      }
+
+      if (itemId === 'jammer') {
+        const targets = state.players.filter(p => p.uid !== me.uid && !p.dead && !p.skipped);
+        if (targets.length === 0) {
+          sfx.playItemUse(false);
+          showTicker(`📡 차단할 수 있는 상대가 없습니다!`);
+          return;
+        }
+        if (targets.length > 1) {
+          sfx.playItemUse(true);
+          state.jammerTargetingMode = true;
+          showTicker(`📡 재머 활성화! 턴을 차단할 상대를 선택하세요.`);
+          renderHud();
+          return;
+        }
+        if (isOnlineGuest()) {
+          sendToHost({ type: 'ACTION_JAMMER', uid: myUid, targetUid: targets[0].uid });
+          return;
+        }
+        performJammer(me, targets[0].uid);
+        return;
+      }
+
+      if (isOnlineGuest()) {
+        sendToHost({ type: 'ACTION_USE_ITEM', uid: myUid, slotIdx, itemId });
+        return;
+      }
+
+      await executeItemUsage(me, slotIdx, itemId, false);
+    };
+
+    function triggerHealEffect(uid) {
+      state.healedUid = uid;
+      triggerFlash('rgba(57, 255, 20, 0.28)');
+      setTimeout(() => {
+        if (state.healedUid === uid) {
+          state.healedUid = null;
+          renderHud();
+        }
+      }, 750);
+    }
+
+    async function executeItemUsage(user, slotIdx, itemId, isStolen = false) {
+      const curHp = Number(user.hp) || 0;
+      const maxHp = Number(user.maxHp) || 4;
+
+      if (!isStolen && itemId === 'cigarette' && !user.suddenDeath && curHp >= maxHp) {
+        sfx.playItemUse(false);
+        const warn = `⚠️ ${user.name}: 이미 최대 체력입니다!`;
+        if (user.uid === myUid) showTicker(warn);
+        renderHud();
+        return;
+      }
+
+      if (!isStolen && slotIdx !== null && slotIdx >= 0 && slotIdx < user.items.length) {
+        user.items.splice(slotIdx, 1);
+      }
+
+      let tickerMsg = '';
+
+      switch (itemId) {
+        case 'magnifier': {
+          sfx.playItemUse(true);
+          const shell = state.shells[0];
+          tickerMsg = `🔍 ${user.name}이(가) 돋보기로 약실을 확인했습니다.`;
+          const bodyHtml = shell === 'live'
+            ? '<span class="text-red-500 text-lg">현재 약실: 실탄 (LIVE)</span>'
+            : '<span class="text-blue-400 text-lg">현재 약실: 공포탄 (BLANK)</span>';
+
+          if (user.isAI) {
+            user.knownShell = shell;
+          } else if (user.uid === myUid) {
+            showIntelModal('🔍', '돋보기 약실 확인', bodyHtml);
+          } else if (isOnlineHost()) {
+            sendToSpecificGuest(user.uid, {
+              type: 'PRIVATE_INTEL', targetUid: user.uid,
+              icon: '🔍', title: '돋보기 약실 확인', bodyHtml
+            });
+          }
+          break;
+        }
+
+        case 'beer': {
+          sfx.playPump();
+          const ejected = state.shells.shift();
+          state.players.forEach(p => {
+            p.knownShell = null;
+            const nextHints = {};
+            Object.keys(p.phoneHints || {}).forEach(k => {
+              const idx = parseInt(k, 10) - 1;
+              if (idx >= 0) nextHints[idx] = p.phoneHints[k];
+            });
+            p.phoneHints = nextHints;
+          });
+
+          tickerMsg = `🍺 ${user.name}이(가) 맥주를 마시고 [${ejected === 'live' ? '실탄' : '공포탄'}]을 배출했습니다!`;
+          sync3DTableItems();
+          renderHud();
+
+          if (state.shells.length === 0) {
+            showTicker(tickerMsg);
+            if (isOnlineHost()) broadcastRoomSnapshot(tickerMsg);
+            const sid = state.sessionId;
+            setTimeout(() => { if (sid === state.sessionId) startLoadSequence(); }, 1000);
+            return;
+          }
+          break;
+        }
+
+        case 'cigarette': {
+          if (user.suddenDeath) {
+            sfx.playItemUse(false);
+            tickerMsg = `🚬 ${user.name}이(가) 담배를 피웠으나 제세동기 차단으로 회복 불가!`;
+          } else if (curHp < maxHp) {
+            sfx.playItemUse(true);
+            user.hp = Math.min(maxHp, curHp + 1);
+            triggerHealEffect(user.uid);
+            tickerMsg = `🚬 ${user.name}이(가) 담배를 피워 체력 +1 회복! (${user.hp}/${maxHp})`;
+          } else {
+            sfx.playItemUse(true);
+            tickerMsg = `🚬 ${user.name}이(가) 담배를 피웠습니다. (최대 체력)`;
+          }
+          break;
+        }
+
+        case 'handsaw': {
+          if (state.sawedOff) {
+            sfx.playItemUse(false);
+            tickerMsg = `🪚 이미 총열이 잘려 있습니다!`;
+          } else {
+            sfx.playPump();
+            state.sawedOff = true;
+            tickerMsg = `🪚 ${user.name}이(가) 쇠톱으로 총열을 절단했습니다! (피해량 2배)`;
+          }
+          break;
+        }
+
+        case 'handcuffs': {
+          const opp = state.players.find(p => p.uid !== user.uid && !p.dead);
+          if (opp && !opp.skipped) {
+            sfx.playClick(420);
+            opp.skipped = true;
+            tickerMsg = `🔗 ${user.name}이(가) ${opp.name}에게 수갑을 채웠습니다! (다음 턴 스킵)`;
+          } else {
+            sfx.playItemUse(false);
+            tickerMsg = `🔗 상대가 이미 구속 상태입니다!`;
+          }
+          break;
+        }
+
+        case 'phone': {
+          sfx.playItemUse(true);
+          if (state.shells.length <= 1) {
+            tickerMsg = `📱 ${user.name}의 대포폰: 마지막 탄환입니다.`;
+            const bodyHtml = '<span class="text-amber-400">"남은 탄환이 1발뿐이다..."</span>';
+            if (user.uid === myUid) {
+              showIntelModal('📱', '대포폰 수신', bodyHtml);
+            } else if (isOnlineHost() && !user.isAI) {
+              sendToSpecificGuest(user.uid, {
+                type: 'PRIVATE_INTEL', targetUid: user.uid,
+                icon: '📱', title: '대포폰 수신', bodyHtml
+              });
+            }
+          } else {
+            const randIdx = Math.floor(Math.random() * state.shells.length);
+            const targetShell = state.shells[randIdx];
+            tickerMsg = `📱 ${user.name}이(가) 대포폰으로 탄환 정보를 수신했습니다.`;
+            const color = targetShell === 'live' ? 'text-red-500' : 'text-blue-400';
+            const label = targetShell === 'live' ? '실탄 (LIVE)' : '공포탄 (BLANK)';
+            const bodyHtml = `현재 기준 <span class="text-white underline">${randIdx + 1}번째 탄환</span>은<br><span class="${color} text-lg">${label}</span> 입니다.`;
+
+            if (user.isAI) {
+              user.phoneHints[randIdx] = targetShell;
+              if (randIdx === 0) user.knownShell = targetShell;
+            } else if (user.uid === myUid) {
+              showIntelModal('📱', '대포폰 익명 제보', bodyHtml);
+            } else if (isOnlineHost()) {
+              sendToSpecificGuest(user.uid, {
+                type: 'PRIVATE_INTEL', targetUid: user.uid,
+                icon: '📱', title: '대포폰 익명 제보', bodyHtml
+              });
+            }
+          }
+          break;
+        }
+
+        case 'inverter': {
+          sfx.playItemUse(true);
+          state.shells[0] = state.shells[0] === 'live' ? 'blank' : 'live';
+          state.players.forEach(p => {
+            if (p.uid === user.uid && p.knownShell) {
+              p.knownShell = p.knownShell === 'live' ? 'blank' : 'live';
+            } else {
+              p.knownShell = null;
+            }
+          });
+          tickerMsg = `🔄 ${user.name}이(가) 변환기를 작동해 현재 탄환 성질을 반전시켰습니다!`;
+          break;
+        }
+
+        case 'medicine': {
+          if (Math.random() < 0.5) {
+            sfx.playItemUse(true);
+            if (!user.suddenDeath) {
+              user.hp = Math.min(maxHp, curHp + 2);
+              triggerHealEffect(user.uid);
+              tickerMsg = `💊 기적! ${user.name}이(가) 약을 복용하고 체력 +2 회복! (${user.hp}/${maxHp})`;
+            } else {
+              tickerMsg = `💊 ${user.name}이(가) 약을 복용했으나 제세동기 차단으로 회복 불가!`;
+            }
+          } else {
+            sfx.playBlast();
+            triggerFlash('rgba(255, 42, 42, 0.45)');
+            user.hp = Math.max(0, curHp - 1);
+            tickerMsg = `💊 부작용! ${user.name}이(가) 상한 약을 먹고 체력 -1 감소! (${user.hp}/${maxHp})`;
+            if (user.hp === 0) {
+              user.dead = true;
+              showTicker(tickerMsg);
+              sync3DTableItems();
+              renderHud();
+              if (state.gameMode === 'online') {
+                if (!checkOnlineMatchEnd()) {
+                  broadcastRoomSnapshot(tickerMsg);
+                  if (getCurrentPlayer() && getCurrentPlayer().uid === user.uid) advanceTurnUnified();
+                }
+              } else {
+                if (!check1PEnd() && getCurrentPlayer() && getCurrentPlayer().uid === user.uid) advanceTurnUnified();
+              }
+              return;
+            }
+          }
+          break;
+        }
+
+        case 'jammer': {
+          const targets = state.players.filter(p => p.uid !== user.uid && !p.dead && !p.skipped);
+          if (targets.length >= 1) {
+            sfx.playClick(380);
+            targets[0].skipped = true;
+            tickerMsg = `📡 ${user.name}이(가) ${targets[0].name}에게 재머를 사용해 다음 턴을 차단했습니다!`;
+          }
+          break;
+        }
+
+        case 'remote': {
+          sfx.playItemUse(true);
+          state.turnDirection *= -1;
+          const dirText = state.turnDirection === 1 ? '↻ 시계방향' : '↺ 반시계방향';
+          document.getElementById('hud-dir-badge').textContent = dirText;
+          tickerMsg = `🎛️ ${user.name}이(가) 리모컨을 눌러 턴 순서를 ${dirText}으로 반전시켰습니다!`;
+          break;
+        }
+      }
+
+      showTicker(tickerMsg);
+      sync3DTableItems();
+      renderHud();
+      if (isOnlineHost()) broadcastRoomSnapshot(tickerMsg);
+    }
+
+    async function performStealItem(thief, victimUid, itemIdx) {
+      const adrIdx = thief.items.indexOf('adrenaline');
+      const victim = state.players.find(p => p.uid === victimUid);
+      if (adrIdx === -1 || !victim || victim.uid === thief.uid || victim.dead) return;
+      const itemId = victim.items[itemIdx];
+      if (!itemId || itemId === 'adrenaline') return;
+
+      thief.items.splice(adrIdx, 1);
+      victim.items.splice(itemIdx, 1);
+      const msg = `💉 ${thief.name}이(가) ${victim.name}의 [${ITEM_DEFS[itemId].name}]을(를) 훔쳐 사용합니다!`;
+      showTicker(msg);
+      await executeItemUsage(thief, null, itemId, true);
+    }
+
+    function performJammer(user, targetUid) {
+      const jamIdx = user.items.indexOf('jammer');
+      const target = state.players.find(p => p.uid === targetUid);
+      if (jamIdx === -1 || !target || target.uid === user.uid || target.dead || target.skipped) return;
+      user.items.splice(jamIdx, 1);
+      target.skipped = true;
+      sfx.playClick(380);
+      const msg = `📡 ${user.name}이(가) ${target.name}에게 재머를 사용해 다음 턴을 차단했습니다!`;
+      showTicker(msg);
+      sync3DTableItems();
+      renderHud();
+      if (isOnlineHost()) broadcastRoomSnapshot(msg);
+    }
+
+    window.stealOpponentItem = async function (victimUid, itemIdx) {
+      if (!state.stealingMode) return;
+      const victim = state.players.find(p => p.uid === victimUid);
+      if (!victim) return;
+      const itemId = victim.items[itemIdx];
+      if (!itemId || itemId === 'adrenaline') {
+        sfx.playItemUse(false);
+        showTicker('⚠️ 아드레날린은 훔칠 수 없습니다!');
+        return;
+      }
+
+      state.stealingMode = false;
+      renderHud();
+
+      if (isOnlineGuest()) {
+        sendToHost({ type: 'ACTION_STEAL_ITEM', uid: myUid, victimUid, itemIdx });
+        return;
+      }
+
+      await performStealItem(getMyPlayer(), victimUid, itemIdx);
+    };
+
+    window.applyJammerToPlayer = async function (targetUid) {
+      if (!state.jammerTargetingMode) return;
+      state.jammerTargetingMode = false;
+      renderHud();
+
+      if (isOnlineGuest()) {
+        sendToHost({ type: 'ACTION_JAMMER', uid: myUid, targetUid });
+        return;
+      }
+
+      performJammer(getMyPlayer(), targetUid);
+    };
+
+    /* -----------------------------------------------------------
+       7. SHOTGUN AIMING & FIRING
+    ----------------------------------------------------------- */
+    function broadcastAimPreview(targetUid) {
+      if (isOnlineHost()) sendToAllGuests({ type: 'ANIM_AIM', shooterUid: myUid, targetUid });
+      else if (isOnlineGuest()) sendToHost({ type: 'AIM_PREVIEW', uid: myUid, targetUid });
+    }
+    function broadcastAimClear() {
+      if (isOnlineHost()) sendToAllGuests({ type: 'ANIM_AIM_CLEAR' });
+      else if (isOnlineGuest()) sendToHost({ type: 'AIM_CLEAR', uid: myUid });
+    }
+
+    window.onPickupShotgunClick = function () {
+      const me = getMyPlayer();
+      const curr = getCurrentPlayer();
+      if (!me || !curr || me.uid !== curr.uid || state.isProcessing || !isLocalPlayerSeated()) return;
+
+      sfx.playClick(540);
+      window.cancelSelectedItem();
+      state.shotgunPickedUp = true;
+
+      const pSeatZ = getPlayerSeatZ();
+      shotgunTargetPos.set(0, 1.32, pSeatZ - 1.0);
+      shotgunTargetRot.set(0, Math.PI / 2, 0.1);
+      setCameraAngle('shotgunReady');
+      renderShotgunTargets();
+    };
+
+    window.cancelShotgunAim = function () {
+      sfx.playClick(460);
+      if (state.shotgunPickedUp) broadcastAimClear();
+      state.shotgunPickedUp = false;
+      resetShotgun3DPose();
+      setCameraAngle('tableDefault');
+      document.getElementById('shotgun-action-panel').classList.add('hidden');
+    };
+
+    function resetShotgun3DPose() {
+      currentAimShooterUid = null;
+      currentAimTargetUid = null;
+      shotgunTargetPos.set(0, 0.34, 0.25);
+      shotgunTargetRot.set(0, 0, 0);
+      if (barrelTipMesh) barrelTipMesh.visible = !state.sawedOff;
+      if (sawedGlowRing) sawedGlowRing.visible = state.sawedOff;
+    }
+
+    function renderShotgunTargets() {
+      const panel = document.getElementById('shotgun-action-panel');
+      const box = document.getElementById('shotgun-targets-container');
+      const me = getMyPlayer();
+
+      if (!state.shotgunPickedUp) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      const alive = state.players.filter(p => !p.dead);
+      box.innerHTML = alive.map(t => {
+        const isSelf = t.uid === me.uid;
+        return `
+          <button
+            onmouseenter="previewAim3D(${isSelf}, '${t.uid}')"
+            ontouchstart="previewAim3D(${isSelf}, '${t.uid}')"
+            onclick="fireAtTarget('${t.uid}')"
+            class="px-3.5 py-2 ${isSelf ? 'bg-blue-600 hover:bg-blue-500 border-blue-400' : 'bg-red-600 hover:bg-red-500 border-red-400'} text-white font-bold rounded text-xs font-mono-crt shadow-lg border transition-transform hover:scale-105">
+            ${isSelf ? '🔄 나에게 쏘기 (공포탄 시 보너스 턴)' : `🎯 ${escapeHtml(t.name)} 쏘기`}
+          </button>
+        `;
+      }).join('');
+    }
+
+    window.previewAim3D = function (isSelf, targetUid = null) {
+      if (!state.shotgunPickedUp) return;
+      const me = getMyPlayer();
+      const actualTargetUid = isSelf ? me.uid : targetUid;
+      aimCameraAtTarget(me.uid, actualTargetUid);
+      broadcastAimPreview(actualTargetUid); // 다른 플레이어 화면에도 총구 방향 표시
+    };
+
+    window.fireAtTarget = async function (targetUid) {
+      if (state.isProcessing) return;
+      state.shotgunPickedUp = false;
+      state.stealingMode = false;
+      state.jammerTargetingMode = false;
+      document.getElementById('shotgun-action-panel').classList.add('hidden');
+
+      if (isOnlineGuest()) {
+        state.isProcessing = true; // 호스트 ROOM_STATE로 다시 동기화됨
+        renderHud();
+        sendToHost({ type: 'ACTION_FIRE', uid: myUid, targetUid });
+        return;
+      }
+
+      await performFireAtTarget(getCurrentPlayer(), targetUid);
+    };
+
+    async function performFireAtTarget(shooter, targetUid) {
+      if (!shooter || state.isProcessing) return;
+      state.isProcessing = true;
+      const sid = state.sessionId;
+
+      const target = state.players.find(p => p.uid === targetUid);
+      if (!target || target.dead) {
+        state.isProcessing = false;
+        if (isOnlineHost()) broadcastRoomSnapshot();
+        return;
+      }
+
+      const isSelf = shooter.uid === target.uid;
+      const shell = state.shells.shift();
+      const dmg = state.sawedOff ? 2 : 1;
+
+      state.sawedOff = false;
+      state.players.forEach(p => {
+        p.knownShell = null;
+        const nextHints = {};
+        Object.keys(p.phoneHints || {}).forEach(k => {
+          const idx = parseInt(k, 10) - 1;
+          if (idx >= 0) nextHints[idx] = p.phoneHints[k];
+        });
+        p.phoneHints = nextHints;
+      });
+
+      aimCameraAtTarget(shooter.uid, target.uid);
+      const aimTicker = `${shooter.name}이(가) ${isSelf ? '자신' : target.name}에게 방아쇠를 당깁니다...`;
+      showTicker(aimTicker);
+      if (isOnlineHost()) {
+        sendToAllGuests({ type: 'ANIM_AIM', shooterUid: shooter.uid, targetUid: target.uid, ticker: aimTicker });
+      }
+
+      setTimeout(() => {
+        if (sid !== state.sessionId) return;
+        let resultMsg = '';
+        if (shell === 'live') {
+          sfx.playBlast();
+          triggerFlash('rgba(255, 25, 25, 0.6)');
+          document.body.classList.add('shake-now');
+          shotgunTargetPos.y += 0.14;
+
+          target.hp = Math.max(0, target.hp - dmg);
+          resultMsg = `💥 탕!! 실탄 발사! ${target.name}에게 ${dmg} 데미지!`;
+
+          if (state.round === 3 && target.hp <= 2 && target.hp > 0 && !target.suddenDeath) {
+            target.suddenDeath = true;
+            resultMsg += ` ⚠️ ${target.name} 제세동기 차단!`;
+          }
+          if (target.hp === 0) target.dead = true;
+        } else {
+          sfx.playClick(840);
+          triggerFlash('rgba(41, 151, 255, 0.24)');
+          resultMsg = `*딸깍* — 공포탄이었습니다! ${isSelf ? `${shooter.name} 보너스 턴!` : ''}`;
+        }
+
+        showTicker(resultMsg);
+        sync3DTableItems();
+        renderHud();
+
+        if (isOnlineHost()) {
+          sendToAllGuests({ type: 'ANIM_SHOT_RESULT', shell, isSelf, targetUid: target.uid, ticker: resultMsg });
+          broadcastRoomSnapshot(resultMsg);
+        }
+
+        setTimeout(() => {
+          if (sid !== state.sessionId) return;
+          document.body.classList.remove('shake-now');
+          resetShotgun3DPose();
+          setCameraAngle('tableDefault');
+
+          const keepTurn = (shell === 'blank' && isSelf && !shooter.dead);
+
+          if (state.gameMode === 'online') {
+            if (checkOnlineMatchEnd()) return;
+            if (state.shells.length === 0) {
+              if (!keepTurn) {
+                // 다음 장전 시 시작 플레이어는 advance 이후 순서를 따름
+                advanceTurnUnified();
+              } else {
+                startLoadSequence();
+              }
+            } else if (!keepTurn) {
+              advanceTurnUnified();
+            } else {
+              state.isProcessing = false;
+              renderHud();
+              broadcastRoomSnapshot(`${shooter.name} 보너스 턴!`);
+            }
+          } else {
+            if (check1PEnd()) return;
+            if (state.shells.length === 0) {
+              if (!keepTurn) advanceTurnUnified();
+              else startLoadSequence();
+            } else if (!keepTurn) {
+              advanceTurnUnified();
+            } else {
+              state.isProcessing = false;
+              renderHud();
+              if (getCurrentPlayer().isAI) setTimeout(() => { if (sid === state.sessionId) runDealerTurn(); }, 850);
+            }
+          }
+        }, 1100);
+      }, 720);
+    }
+
+    function advanceTurnUnified() {
+      const sid = state.sessionId;
+      let guard = 0;
+      while (guard < state.players.length * 3) {
+        state.currentTurnIdx = (state.currentTurnIdx + state.turnDirection + state.players.length) % state.players.length;
+        const cand = state.players[state.currentTurnIdx];
+        if (cand.dead) { guard++; continue; }
+        if (cand.skipped) {
+          cand.skipped = false;
+          const skipMsg = `⛓️ ${cand.name}은(는) 차단 상태로 턴을 건너뜁니다!`;
+          showTicker(skipMsg);
+          if (isOnlineHost()) broadcastRoomSnapshot(skipMsg);
+          guard++;
+          continue;
+        }
+        break;
+      }
+
+      if (state.shells.length === 0) {
+        startLoadSequence();
+        return;
+      }
+
+      state.isProcessing = false;
+      sync3DTableItems();
+      renderHud();
+
+      const next = getCurrentPlayer();
+      const turnMsg = `${next.name}의 턴입니다.`;
+      showTicker(turnMsg);
+      if (isOnlineHost()) broadcastRoomSnapshot(turnMsg);
+
+      if (next.isAI) {
+        setTimeout(() => { if (sid === state.sessionId) runDealerTurn(); }, 850);
+      }
+    }
+
+    function checkOnlineMatchEnd() {
+      if (state.roundTransition) return true;
+      const sid = state.sessionId;
+      const present = state.players.filter(p => !p.left);
+      const alive = state.players.filter(p => !p.dead);
+      const lastStanding = present.length <= 1;
+
+      if (alive.length <= 1 || lastStanding) {
+        const winner = lastStanding ? present[0] : alive[0];
+        if (!lastStanding && state.round < state.maxRounds) {
+          state.roundTransition = true;
+          const nextRMsg = winner
+            ? `🏆 ${winner.name} 라운드 ${state.round} 승리! 다음 라운드로 이동합니다...`
+            : `라운드 ${state.round} 종료! 다음 라운드로 이동합니다...`
